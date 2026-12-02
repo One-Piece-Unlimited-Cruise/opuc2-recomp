@@ -1,0 +1,15 @@
+{
+  "title": "OPUC2 PAL (RIUPAF)",
+  "sdkRange": ["802781c0", "80313834"],
+  "fixed": {
+    "8000403c": "__start",
+    "800041a8": "__init_registers",
+    "80004238": "__init_data",
+    "80004338": "memcpy",
+    "80004388": "__fill_mem"
+  },
+  "notes": {
+    "sdkRange": "RIUPAF main.dol: 802781c0 PPCMfmsr (7c6000a6 4e800020), first function of base.a PPCArch.o; KPAD's last function 80313220 (KPAD callback passed by KPADInit at 80312c70, indexes the KPAD status array 0x8065CE98 stride 0x570) ends at 80313833; 80313834 and later are called only from C++ code such as the destructor 80313cfc; 80313220 uses KPAD sdata 80698412-80698416 and WPAD calls; KPAD banner pointer 80696418 is read by 80312b70 at 80312f68.",
+    "fixed": "Dolphin signatures on the RIUPAF DOL (dsy_matches.txt) name 800041a8 __init_registers, 80004238 __init_data, 80004338 memcpy, 80004388 __fill_mem; __start = DOL entry 8000403c (header 0xE0); __start calls 800041a8 at 8000403c and 80004238 at 80004054."
+  }
+}

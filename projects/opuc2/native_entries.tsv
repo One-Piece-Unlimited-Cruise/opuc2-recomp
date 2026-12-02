@@ -1,0 +1,15 @@
+# OPUC2-native registrations (no /*mkw:*/ marker) at addresses that are not function starts in MAP.txt. Read by tools/check-bindings.mjs.
+# OPUC2ADDR<TAB>kind<TAB>note (cite main.dol of RIUPAF)
+# slot:  no code at the address (outside every main.dol section, below the first MAP entry 80004000). The runtime registers a native
+#        there and stores the address where the game calls it through a pointer.
+# thunk: a single `b` instruction that tools/build-function-map.mjs merged into the entry before it (the previous word is also a `b`).
+#        The translator emits it as its own function (func_<addr>).
+# 2026-12-02: the EnemyObj::Cond* thunk rows (801BBBA0..801BBE34) were removed. build-function-map.mjs now takes a code-constant
+#        target after a tail-call `b` that leaves its owner as a start, so those thunks are MAP.txt starts and need no row here.
+# Rows added 2026-12-01 with the port of runtime/src/hle/opuc to RIUPAF (tools/uc1-uc2-match.mjs; thunks read from the RIUPAF DOL).
+80003FA0	slot	Dev list vtable DoDecision (runtime/src/hle/opuc/dev_menu.cpp kDevPageDecision); RIUPAF text0 starts at 80004000, nothing is mapped below it
+80003FB0	slot	Dev list vtable OnReactivate (dev_menu.cpp kDevPageOnReactivate)
+80003FC0	slot	Dev list vtable +0x50 RefreshRows (dev_menu.cpp kDevPageRefreshRows)
+80003FD0	slot	Dev list vtable ShowDetail (dev_menu.cpp kDevPageShowDetail)
+80003FE0	slot	Dev number window onChosen(count, list) (dev_menu.cpp kCountChosenCallback)
+80003FF0	slot	Dev list row scroll, widget +0x108 (dev_menu.cpp kRowScrollCallback)

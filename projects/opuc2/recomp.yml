@@ -1,0 +1,36 @@
+schema_version: 1
+workspace_root: ../..
+
+project:
+  id: opuc2-riupaf
+  display_name: One Piece Unlimited Cruise 2 PAL
+  game_id: RIUPAF
+
+memory:
+  base: 0x80000000
+  size: 0x01800000          # MEM1 (24 MiB); DOL + bss end at 0x8069DFA8 (bss 0x805F5400 + 0xA8BA8)
+  sda_base: 0x8069D360      # r13, __init_registers 8000422c/80004230 (lis 0x8069 / ori 0xd360) = data6 0x80695360 + 0x8000
+  sda2_base: 0x806A0EA0     # r2,  __init_registers 80004224/80004228 (lis 0x806a / ori 0x0ea0) = data7 0x80698EA0 + 0x8000
+
+inputs:
+  dol:
+    # sys/main.dol of the DATA partition extracted with wit into data/extract/DATA at the repo root (6,260,800 bytes)
+    path: data/extract/DATA/sys/main.dol
+    sha256: 235b6a0ccd369ef2885248553e8fe5494ded64a555e882460cc654936a6c5a62
+
+translation:
+  entry_points:
+    - 0x8000403C            # __start (DOL entry, header 0xE0)
+  function_map:
+    path: projects/opuc2/MAP.txt
+  allow_unsupported_instructions: false
+
+runtime:
+  native_registration_root: runtime/src
+  native_abi_directories: []
+
+output:
+  root: generated
+  functions: functions
+  runtime_config: RuntimeConfig.h
+  data_initializer: data_sections_init.cpp

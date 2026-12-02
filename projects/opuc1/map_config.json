@@ -1,0 +1,11 @@
+{
+  "title": "OPUC1 PAL (ROUPAF)",
+  "sdkRange": ["8026a000", "80300000"],
+  "fixed": {
+    "8000403c": "__start",
+    "800041a8": "__init_registers",
+    "80004238": "__init_data",
+    "80004338": "memcpy",
+    "80004388": "__fill_mem"
+  }
+}

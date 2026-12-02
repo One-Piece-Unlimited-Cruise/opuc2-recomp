@@ -1,0 +1,334 @@
+# MKWii PAL address -> OPUC2 (RIUPAF) address overrides for tools/rebind-runtime.mjs --project opuc2
+# MKWADDR<TAB>OPUC2ADDR|unbound<TAB>note (cite the OPUC2 function and instruction address seen in Ghidra project opuc2)
+# Rows come from opuc-recomp rebind batches (one library section of rebind_report.md each). Never copy a UC1 row.
+80347498	805FAE78	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 1/1 votes. UC1 counterpart 805ED9B8: DefaultThread (OSThread, 0x318): __OSThreadInit 802746cc lis r31,-0x7fa1; subi r31,r31,0x2648; state at +0x2c8 (802746e4
+803477B0	805FB190	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 5/5 votes. UC1 counterpart 805EDCD0: RunQueue[32] (8-byte OSThreadQueue each): __OSThreadInit 80274840 addi r4,r31,0x318, cleared 2x0x80 bytes
+803478B0	805FB290	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 2/2 votes. UC1 counterpart 805EDDD0: IdleContext: __OSThreadInit 802748fc addi r3,r31,0x418 -> OSClearContext 8026d954
+80385AE0	80695FF0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 80688B28: SwitchThreadCallback: __OSThreadInit 8027474c lwz r12,-0x7378(r13); bctrl
+80386918	80697D18	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 6/6 votes. UC1 counterpart 8068A828: Reschedule (OSDisableScheduler count): __OSThreadInit 8027490c stw r29,-0x5678(r13) (=0); sbss order Reschedule < RunQue
+8038691C	80697D1C	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 18/18 votes. UC1 counterpart 8068A82C: RunQueueHint: __OSThreadInit 80274844 stw r3,-0x5674(r13)
+80386920	80697D20	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 18/18 votes. UC1 counterpart 8068A830: RunQueueBits: __OSThreadInit 8027483c stw r3,-0x5670(r13)
+803868A0	80697C98	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 14/14 votes. UC1 counterpart 8068A7A8: AlarmQueue {head,tail}: __OSInitAlarm 8026bd84 subi r3,r13,0x56f8; head/tail zeroed 8026bd88/8026bd90
+803868F8	80697CF0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 4/4 votes. UC1 counterpart 8068A800: InterruptHandlerTable pointer: __OSInterruptInit 80271a7c stw r3(=0x80003040),-0x56a0(r13)
+801A20BC	8027B550	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026d978 (47 ins) = UC2 8027b550 (47 ins). UC1 counterpart 8026D978: OSInitContext: stores srr0 +0x198, sp +4, srr1 0x9032 +0x19c, r2 +8, r13 +0x34 (8026d978..8026d99c)
+80347130	805FAB10	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 805ed610 and 805ed660, both +0xd4c0. UC1 counterpart 805ED650: OSCreateThread 80274ea8 "fp context on" flag (decompile: if (DAT_805ed650 != 0) srr1 |= 0x900, psf init)
+80385AA8	80695FC0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 80688AF8: OSCreateThread 80274ea8: context +0x194 = *(r13-0x73a8) & 0xf8 | 4
+80386448	80697FD0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 4/4 votes. UC1 counterpart 8068AAD0: __AI_init_flag: AICheckInit 80288c28 lwz r3,-0x53d0(r13); AIInit sets 1 at 80288d90 (audio worker 2026-11-22)
+8038644C	80697FD4	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068AAD4: __AID_Active: __AIDHandler 80288e18 stw -0x53cc(r13)
+8038647C	80698004	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068AB04: __CallbackStack: AIInit 80288d7c stw r31,-0x539c(r13); __AICallbackStackSwitch 80288e8c (__OldStack 8068AB00)
+80386480	80698008	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 4/4 votes. UC1 counterpart 8068AB08: __AID_Callback: AIRegisterDMACallback 80288b20/28 -0x5398(r13)
+80123F88	8029681C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact-ordered UC1 80288b08 (17 ins) = UC2 8029681c (17 ins). UC1 counterpart 80288B08: AIRegisterDMACallback (Dolphin signature put this name on 80283034 = VISetPreRetraceCallback, wrong); called by __AXOutI
+80124094	8029693C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 80288c28 (2 ins) = UC2 8029693c (2 ins). UC1 counterpart 80288C28: AICheckInit lwz -0x53d0(r13)
+80124048	802968DC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80288bc8 (5 ins) = UC2 802968dc (5 ins). UC1 counterpart 80288BC8: AIStartDMA sets 0xCC005036 bit15 (AIStopDMA 80288bdc follows)
+8012405C	80296904	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 80288bf0 (4 ins) = UC2 80296904 (4 ins). UC1 counterpart 80288BF0: AIGetDMABytesLeft lhz 0x503a
+8012406C	80296914	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80288c00 (6 ins) = UC2 80296914 (6 ins). UC1 counterpart 80288C00: AIGetDMAStartAddr 0x5030/0x5032
+80124084	8029692C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 80288c18 (4 ins) = UC2 8029692c (4 ins). UC1 counterpart 80288C18: AIGetDMALength 0x5036
+8012409C	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): AIGetDSPSampleRate not linked in OPUC (AICheckInit 80288c28 is followed directly by AIInit 80288c30)
+8015D3FC	8029D43C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8028f728 (4 ins) = UC2 8029d43c (4 ins). UC1 counterpart 8028F728: DSPCheckMailToDSP (0x5000 bit15)
+8015D40C	8029D44C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8028f738 (4 ins) = UC2 8029d44c (4 ins). UC1 counterpart 8028F738: DSPCheckMailFromDSP (0x5004)
+8015D41C	8029D45C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8028f748 (5 ins) = UC2 8029d45c (5 ins). UC1 counterpart 8028F748: DSPReadMailFromDSP
+8015D430	8029D470	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8028f75c (5 ins) = UC2 8029d470 (5 ins). UC1 counterpart 8028F75C: DSPSendMailToDSP
+8015D504	8029D544	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8028f830 (2 ins) = UC2 8029d544 (2 ins). UC1 counterpart 8028F830: DSPCheckInit lwz -0x5250(r13)
+8015D50C	8029D54C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8028f838 (28 ins) = UC2 8029d54c (28 ins). UC1 counterpart 8028F838: DSPAddTask (calls __DSP_insert_task 80290158, __DSP_boot_task 8028ffcc)
+8015D57C	8029D5FC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8028f8e8 (47 ins) = UC2 8029d5fc (47 ins). UC1 counterpart 8028F8E8: DSPAssertTask (DSPCancelTask 8028f8a8 sits between)
+801269BC	802989FC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8028ace8 (60 ins) = UC2 802989fc (60 ins). UC1 counterpart 8028ACE8: __AXOutInitDSP: only caller of DSPAddTask (8028adac)
+800A35E0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): nw4r SoundPlayer::SetVolume: no standalone copy found next to SoundPlayer 8031d29c; MusicAttenuation stub
+80388588	8069C0D0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068EAB8: 1.0f: AXFXReverbStdExpCallback 8028e310 lfs f2,-0x4ee8(r2); memory 3f800000
+8038858C	8069C0D4	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 1/1 votes. UC1 counterpart 8068EABC: 0.6f: AXFXReverbStdExpCallback 8028e320 lfs f3,-0x4ee4(r2); memory 3f19999a
+8012B830	8029BF98	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8028e284 (219 ins) = UC2 8029bf98 (219 ins). UC1 counterpart 8028E284: AXFXReverbStdExpCallback (0x36c bytes as MKWii; nw4r calls it at 80310e00)
+802F81A0	806050E0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 4/4 votes. UC1 counterpart 805F7C20: AX DSPTaskInfo: __AXOutInitDSP 8028ad1c/20 lis r30,0x805f; addi 0x7c20
+80386608	80698150	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068AC50: __DSP_init_flag: DSPInit 8028f814, DSPCheckInit
+80386610	80698158	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 8/8 votes. UC1 counterpart 8068AC58: DSP assert pending: DSPAssertTask 8028f91c -0x5248(r13)
+80386614	8069815C	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 12/12 votes. UC1 counterpart 8068AC5C: DSP assert task: DSPAssertTask 8028f918 -0x5244(r13)
+80386618	80698160	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 1/1 votes. UC1 counterpart 8068AC60: DSP task global cleared by DSPInit 8028f804 -0x5240(r13)
+8038661C	80698164	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 9/9 votes. UC1 counterpart 8068AC64: DSPInit 8028f80c -0x523c(r13)
+80386620	80698168	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 15/15 votes. UC1 counterpart 8068AC68: first task: DSPAddTask 8028f878 -0x5238(r13)
+80386624	8069816C	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 31/31 votes. UC1 counterpart 8068AC6C: current task: DSPAssertTask 8028f904 -0x5234(r13)
+8027F820	805C0400	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 1/1 votes. UC1 counterpart 805B3100: AX IRAM ucode: task+0x0c at 8028ad5c (lis 0x805b; addi 0x3100); bytes 029f0f3a
+802F8200	80605140	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 1/1 votes. UC1 counterpart 805F7C80: AX DRAM image: task+0x18 at 8028ad68 (=task+0x60 as in MKWii)
+80126948	80298988	code via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): inside exact pair UC1 8028abc4 = UC2 802988d8, +0xb0. UC1 counterpart 8028AC74: __AXDSPInitCallback: task+0x28 (8028ad7c); li r0,1; stw -0x52e8(r13)
+80126954	80298994	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8028ac80 (26 ins) = UC2 80298994 (26 ins). UC1 counterpart 8028AC80: __AXDSPResumeCallback: task+0x2c
+801269A8	802989E8	code via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): inside exact pair UC1 8028ac80 = UC2 80298994, +0x54. UC1 counterpart 8028ACD4: __AXDSPDoneCallback: task+0x30; sets -0x52ec(r13)=1, wakes queue r13-0x52f8
+801269B8	802989F8	code via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): inside exact pair UC1 8028ac80 = UC2 80298994, +0x64. UC1 counterpart 8028ACE4: __AXDSPRequestCallback: task+0x34; lone blr
+80385800	806960D8	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 1/1 votes. UC1 counterpart 80688C10: ucode init vector (=0x0010): lhz -0x7290(r13) -> task+0x24
+80385802	806960DA	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 1/1 votes. UC1 counterpart 80688C12: ucode resume vector (=0x0037): lhz -0x728e(r13) -> task+0x26
+80385804	806960DC	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 1/1 votes. UC1 counterpart 80688C14: ucode length (=0x2000): lhz -0x728c(r13) -> task+0x10
+80386528	806980B8	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068ABB8: __AXDSPInitFlag: set by init callback; __AXOutInitDSP spins at 8028adb0
+80386524	806980B4	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068ABB4: __AXDSPDoneFlag: done callback; __AXOutAiCallback 8028abd0 reads it
+801A7DFC	80280698	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80272ac0 (51 ins) = UC2 80280698 (51 ins). UC1 counterpart 80272AC0: __OSInitMemoryProtection: only writer of MI 0xCC004020 (sth 80272aec); called from OSInit 8026b580
+801A8A50	802815AC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802739d4 (12 ins) = UC2 802815ac (12 ins). UC1 counterpart 802739D4: OSGetResetCode: reads PI reset code 0xCC003024 (lwz 802739f8) unless the boot-info reset flag at 0x805ED5A0 is set
+803867EC	80698294	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 4/4 votes. UC1 counterpart 8068AD94: IPC current buffer lo: IPC init 802b6cac stw r3,-0x510c(r13) (Hi=-0x5100, Lo=-0x5104, CurrentHi=-0x5108, CurrentLo=-0x51
+80386934	80697D34	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 8/8 votes. UC1 counterpart 8068A844: STM ready flag: __OSInitSTM 80276498 -0x565c(r13)
+80386938	80697D38	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 5/5 votes. UC1 counterpart 8068A848: STM /dev/stm/immediate handle: __OSInitSTM 802764f8 -0x5658(r13)
+8038693C	80697D3C	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 5/5 votes. UC1 counterpart 8068A84C: STM /dev/stm/eventhook handle: __OSInitSTM 80276520 -0x5654(r13)
+803886C8	8069C138	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 181/181 votes. UC1 counterpart 8068EB20: __GXData ptr (sdata2): GXSetCullMode 802939d0 lwz r4,-0x4e80(r2); value 806094C0 (GX worker 2026-11-22)
+803437C0	80616980	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 80609440 and 80609ac0, both +0xd4c0. UC1 counterpart 806094C0: gxData (GXData 0x600): static value of __GXData; GXInit 80290660 lwz r31,-0x4e80(r2), stb 0x5f8/0x5f9/0x5fa
+80343740	80616900	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 4/4 votes. UC1 counterpart 80609440: FifoObj: GXInit 802906b0 lis r28,-0x7f9f; subi r3,r28,0x6bc0
+80343DE4	80616FA4	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 13/13 votes. UC1 counterpart 80609AE4: CPUFifo (0x24): __GXFifoInit 80291dd4 subi r3,r3,0x651c, memset 0x24
+80343DC0	80616F80	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 11/11 votes. UC1 counterpart 80609AC0: GPFifo (0x24): __GXFifoInit 80291de8 subi r3,r3,0x6540
+803867C4	806981AC	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068ACAC: __GXCurrentThread: __GXFifoInit 80291dc4 stw r3,-0x51f4(r13)
+803867C0	806981A8	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068ACA8: GXOverflowSuspendInProgress: __GXFifoInit 80291dd0 stw 0,-0x51f8(r13)
+803867B0	80698198	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 6/6 votes. UC1 counterpart 8068AC98: CPUFifoReady: __GXFifoInit 80291df4 stb -0x5208(r13)
+803867B1	80698199	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 7/7 votes. UC1 counterpart 8068AC99: GPFifoReady: __GXFifoInit 80291df8 stb -0x5207(r13); __GXIsGPFifoReady 80291ca8
+803867D0	806981B8	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 2/2 votes. UC1 counterpart 8068ACB8: FinishQueue: __GXPEInit 8029342c OSInitThreadQueue(r13-0x51e8)
+803867D8	806981C0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 2/2 votes. UC1 counterpart 8068ACC0: DrawDone flag: GXSetDrawDone 802930e4 stb 0,-0x51e0(r13); GXFinishInterruptHandler 802933ac sets 1
+80344090	80616FC8	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 2/2 votes. UC1 counterpart 80609B08: DisplayListFifo: GXBeginDisplayList 80296bb4 subi r31,r31,0x64f8
+80344094	80616FCC	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 80609b08 and 8060a208, both +0xd4c0. UC1 counterpart 80609B0C: DLFifo+4 top: 80296c04
+80344098	80616FD0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 80609b08 and 8060a208, both +0xd4c0. UC1 counterpart 80609B10: DLFifo+8 size: 80296c08
+803440A4	80616FDC	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 80609b08 and 8060a208, both +0xd4c0. UC1 counterpart 80609B1C: DLFifo+0x14: 80296c10
+803440A8	80616FE0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 80609b08 and 8060a208, both +0xd4c0. UC1 counterpart 80609B20: DLFifo+0x18: 80296c14
+803440AC	80616FE4	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 80609b08 and 8060a208, both +0xd4c0. UC1 counterpart 80609B24: DLFifo+0x1C count: 80296c0c; GXGetFifoCount 80291d40
+80344110	80617048	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 80609b08 and 8060a208, both +0xd4c0. UC1 counterpart 80609B88: __savedGXdata (0x600): 80296be4 addi r3,r31,0x80; memcpy 0x600
+80344710	80617648	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 80609b08 and 8060a208, both +0xd4c0. UC1 counterpart 8060A188: OldCPUFifo: 80296c20 addi r3,r31,0x680
+8016CF10	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GXGetCPUFifo 80291cb0 returns BOOL in OPUC (copies only if CPUFifoReady); upstream HLE is void: run translated
+80172E00	802A48AC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80296b98 (45 ins) = UC2 802a48ac (45 ins). UC1 counterpart 80296B98: GXBeginDisplayList: same field stores as upstream HLE
+80172EB4	802A4960	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80296c4c (44 ins) = UC2 802a4960 (44 ins). UC1 counterpart 80296C4C: GXEndDisplayList: GXGetFifoWrap 80291d48, GXGetFifoCount 80291d40
+8016EAB0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GXSetDrawDone 802930e4: OPUC has no GXDrawDone; HLE semantics (flush + flag=1) unverified against inlined waits (803eef7
+8016E9FC	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GXSetDrawSync not linked in OPUC
+8016EB70	802A0E9C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80293188 (9 ins) = UC2 802a0e9c (9 ins). UC1 counterpart 80293188: GXPixModeSync: BP peCtrl gd+0x22C
+80171C28	802A3C04	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80295ef0 (9 ins) = UC2 802a3c04 (9 ins). UC1 counterpart 80295EF0: __GXFlushTextureState: BP gd+0x174
+8016E6B0	802A0AAC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80292d98 (13 ins) = UC2 802a0aac (13 ins). UC1 counterpart 80292D98: GXResetWriteGatherPipe: PPCMtwpar(0x0C008000)
+8016ED50	802A107C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact-ordered UC1 80293368 (17 ins) = UC2 802a107c (17 ins). UC1 counterpart 80293368: GXSetDrawDoneCallback: r13-0x51dc
+8016F438	802A18A4	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80293b90 (16 ins) = UC2 802a18a4 (16 ins). UC1 counterpart 80293B90: GXSetDispCopySrc: gd+0x230/0x234
+8016F478	802A18E4	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80293bd0 (16 ins) = UC2 802a18e4 (16 ins). UC1 counterpart 80293BD0: GXSetTexCopySrc: gd+0x240/0x244
+8016F4B8	802A1924	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80293c10 (9 ins) = UC2 802a1924 (9 ins). UC1 counterpart 80293C10: GXSetDispCopyDst: gd+0x238
+8016FC24	802A2004	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802942f0 (5 ins) = UC2 802a2004 (5 ins). UC1 counterpart 802942F0: GXSetDispCopyGamma: gd+0x23C bits 7-8
+8016F5F8	802A1A64	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80293d50 (8 ins) = UC2 802a1a64 (8 ins). UC1 counterpart 80293D50: GXSetDispCopyFrame2Field: gd+0x23C/0x24C bits 12-13
+8016F618	802A1A84	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80293d70 (10 ins) = UC2 802a1a84 (10 ins). UC1 counterpart 80293D70: GXSetCopyClamp: gd+0x23C/0x24C bits 0-1
+8016FECC	802A22AC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80294598 (14 ins) = UC2 802a22ac (14 ins). UC1 counterpart 80294598: GXClearBoundingBox: BP 0x550003FF/0x560003FF
+80171BA0	802A3A2C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80295d18 (21 ins) = UC2 802a3a2c (21 ins). UC1 counterpart 80295D18: GXSetTevIndWarp: calls GXSetTevIndirect 80295924
+8017039C	802A24D0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802947bc (54 ins) = UC2 802a24d0 (54 ins). UC1 counterpart 802947BC: GXSetChanAmbColor: gd+0xA8/0xAC
+8017054C	802A2680	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8029496c (9 ins) = UC2 802a2680 (9 ins). UC1 counterpart 8029496C: GXSetNumChans: genMode bits 4-6
+801727CC	802A4648	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80296934 (11 ins) = UC2 802a4648 (11 ins). UC1 counterpart 80296934: GXSetColorUpdate: cmode0 gd+0x220 bit3
+80172824	802A46A0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8029698c (13 ins) = UC2 802a46a0 (13 ins). UC1 counterpart 8029698C: GXSetZMode: gd+0x228
+80172930	802A47AC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80296a98 (11 ins) = UC2 802a47ac (11 ins). UC1 counterpart 80296A98: GXSetDither: cmode0 bit2
+8016F3E0	802A170C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802939f8 (15 ins) = UC2 802a170c (15 ins). UC1 counterpart 802939F8: GXSetCoPlanar: genMode bit19, BP 0xFE080000
+8017351C	802A4EC0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802971ac (10 ins) = UC2 802a4ec0 (10 ins). UC1 counterpart 802971AC: GXSetClipMode: XF 0x1005
+801722A8	802A4284	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80296570 (9 ins) = UC2 802a4284 (9 ins). UC1 counterpart 80296570: GXSetNumTevStages: genMode bits 10-13
+80171CE0	802A3CBC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80295fa8 (16 ins) = UC2 802a3cbc (16 ins). UC1 counterpart 80295FA8: GXSetTevColorIn: gd+0x180
+80171D20	802A3CFC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80295fe8 (16 ins) = UC2 802a3cfc (16 ins). UC1 counterpart 80295FE8: GXSetTevAlphaIn: gd+0x1C0
+80171D60	802A3D3C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80296028 (22 ins) = UC2 802a3d3c (22 ins). UC1 counterpart 80296028: GXSetTevColorOp: gd+0x180
+80171DB8	802A3D94	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80296080 (22 ins) = UC2 802a3d94 (22 ins). UC1 counterpart 80296080: GXSetTevAlphaOp: gd+0x1C0 teva shadow, BP 0x61 (80296090 lwz r11,0x1c0(r9); 802960c8 stw to WG pipe)
+8012E630	8027828C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a6b4 (2 ins) = UC2 8027828c (2 ins). UC1 counterpart 8026A6B4: PPCMfhid2: 8026a6b4 mfspr r3,HID2; blr (PPCMthid2 8026a6bc follows); caller THPVideoDecode 804b42e0 tests 0x10000000
+80171F30	802A3F0C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802961f8 (20 ins) = UC2 802a3f0c (20 ins). UC1 counterpart 802961F8: GXSetTevKColorSel: gd+0x200
+80170B64	802A2C98	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 80294f84 (2 ins) = UC2 802a2c98 (2 ins). UC1 counterpart 80294F84: GXInitTexObjTlut: obj+0x18
+80170B6C	802A2CA0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80294f8c (10 ins) = UC2 802a2ca0 (10 ins). UC1 counterpart 80294F8C: GXInitTexObjFilter
+80170BE8	802A2CC8	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 80294fb4 (2 ins) = UC2 802a2cc8 (2 ins). UC1 counterpart 80294FB4: GXInitTexObjUserData: obj+0x10
+80170F80	802A2EEC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802951d8 (10 ins) = UC2 802a2eec (10 ins). UC1 counterpart 802951D8: GXInitTlutObj
+80173378	802A4D84	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80297070 (15 ins) = UC2 802a4d84 (15 ins). UC1 counterpart 80297070: GXSetViewportJitter: gd+0x544..0x558
+801733B4	802A4DC0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802970ac (11 ins) = UC2 802a4dc0 (11 ins). UC1 counterpart 802970AC: GXSetViewport
+80173400	802A4DEC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802970d8 (12 ins) = UC2 802a4dec (12 ins). UC1 counterpart 802970D8: GXSetZScaleOffset: gd+0x55C/0x560
+801734E0	802A4E84	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80297170 (15 ins) = UC2 802a4e84 (15 ins). UC1 counterpart 80297170: GXSetScissorBoxOffset: BP 0x59
+80173214	802A4C20	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80296f0c (8 ins) = UC2 802a4c20 (8 ins). UC1 counterpart 80296F0C: GXSetCurrentMtx: gd+0x80
+8016DC34	802A0310	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802925fc (13 ins) = UC2 802a0310 (13 ins). UC1 counterpart 802925FC: GXClearVtxDesc: gd+0x14=0x200
+8016E32C	802A0728	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80292a14 (16 ins) = UC2 802a0728 (16 ins). UC1 counterpart 80292A14: GXSetArray: CP 0xA0/0xB0
+8016E5A4	802A09A0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80292c8c (9 ins) = UC2 802a09a0 (9 ins). UC1 counterpart 80292C8C: GXSetNumTexGens
+8016F37C	802A16A8	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80293994 (15 ins) = UC2 802a16a8 (15 ins). UC1 counterpart 80293994: GXEnableTexOffsets: gd+0x108[i]
+8016F314	802A1640	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8029392c (13 ins) = UC2 802a1640 (13 ins). UC1 counterpart 8029392C: GXSetLineWidth: gd+0x7C
+8016F348	802A1674	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80293960 (13 ins) = UC2 802a1674 (13 ins). UC1 counterpart 80293960: GXSetPointSize
+8016D9F0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+8016DBA4	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+8016E04C	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+8016E2B8	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+80170B94	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+80170BF8	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+80170CBC	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+80171180	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+801711FC	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+801730CC	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+8017315C	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+801731E0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+801733E0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+80172A30	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): GX SDK function not linked in OPUC (GX worker)
+8016E1C4	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii switch/jump-table piece
+80170938	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii switch/jump-table piece
+8017093C	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii switch/jump-table piece
+80170950	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii switch/jump-table piece
+80170964	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii switch/jump-table piece
+80170978	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii switch/jump-table piece
+8017098C	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii switch/jump-table piece
+801709A0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii switch/jump-table piece
+80044B30	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80048C30	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+800847C0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80084D20	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+8021B344	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+8021B688	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+8022E2BC	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+8020FF9C	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80219FB4	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+802574A0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+802574E0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80257520	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80257540	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80388B80	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80388BA0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80388BC0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80388BE0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80388DD0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80388DE0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80388DF4	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): MKWii game code/data (GXEnd copies, nw4r::lyt::DrawQuad, EGG)
+80343230	80600930	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 6/6 votes. UC1 counterpart 805F3470: DVD/NAND worker 2026-11-22: DVD WaitingQueue[4]: __DVDClearWaitingQueue 8027ef8c writes 4x{self,self}
+80386664	80697DF0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 31/31 votes. UC1 counterpart 8068A8F0: DVD/NAND worker 2026-11-22: Canceling: __DVDPrepareReset 8027ee2c r13-0x55b0
+80386668	80697DF4	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 26/26 votes. UC1 counterpart 8068A8F4: DVD/NAND worker 2026-11-22: ResumeFromHere: stateReady 8027d168 r13-0x55ac
+80386670	80697DE8	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 10/10 votes. UC1 counterpart 8068A8E8: DVD/NAND worker 2026-11-22: PausingFlag: stateReady/DVDResume 8027e750 r13-0x55b8 (mapped by meaning)
+8038667C	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): DVD/NAND worker 2026-11-22: CancelAllSyncComplete: DVDCancelAll not linked in OPUC
+803866A0	80697E1C	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 2/2 votes. UC1 counterpart 8068A91C: DVD/NAND worker 2026-11-22: DVDInitialized: DVDInit 8027a584 lwz r0,-0x5584(r13), set 8027a59c
+803866A8	80697E24	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 4/4 votes. UC1 counterpart 8068A924: DVD/NAND worker 2026-11-22: PrepareReset done: __DVDPrepareReset r13-0x557c
+803866F0	80697E70	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 108/108 votes. UC1 counterpart 8068A970: DVD/NAND worker 2026-11-22: executing: DVDGetDriveStatus 8027e6a4 r13-0x5530
+80386720	80697EA0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 61/61 votes. UC1 counterpart 8068A9A0: DVD/NAND worker 2026-11-22: DVDLow next context: DVDLowInit 80280430 stw r5,-0x5500(r13)
+80386724	80697EA4	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 2/2 votes. UC1 counterpart 8068A9A4: DVD/NAND worker 2026-11-22: DVDLow contexts initialised (u8): 80280434 stb -0x54fc
+80386725	80697EA5	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068A9A5: DVD/NAND worker 2026-11-22: DVDLowInit called (u8): 802802bc stb -0x54fb
+803434E0	80600BE0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 39/39 votes. UC1 counterpart 805F3720: DVD/NAND worker 2026-11-22: DVDLow contexts[4] x0x20: DVDLowInit 802803c8; magic 0xFEEBDAED +0xC
+8015DF1C	80287648	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80279a70 (12 ins) = UC2 80287648 (12 ins). UC1 counterpart 80279A70: DVD/NAND worker 2026-11-22: __DVDFSInit: lwz r4,0x38(0x80000000) at 80279a78
+8015EA1C	80288148	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8027a570 (85 ins) = UC2 80288148 (85 ins). UC1 counterpart 8027A570: DVD/NAND worker 2026-11-22: DVDInit: DVDLowInit 8027a5a0, __DVDFSInit 8027a60c, __DVDClearWaitingQueue 8027a610
+801643FC	8028DB58	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8027fe44 (162 ins) = UC2 8028db58 (162 ins). UC1 counterpart 8027FE44: DVD/NAND worker 2026-11-22: __DVDCheckDevice: unencrypted read 0x460a0000
+80166964	80290234	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80282520 (89 ins) = UC2 80290234 (89 ins). UC1 counterpart 80282520: DVD/NAND worker 2026-11-22: DVDLowClearCoverInterrupt: ioctl 0x86 (80280FEC is DVDLowClosePartition, ioctl 0x8C)
+80346D20	8061A460	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 4/4 votes. UC1 counterpart 8060CFA0: DVD/NAND worker 2026-11-22: NAND s_homeDir: NANDInit 802bb610, NANDGetHomeDir 802bbbe8
+80386848	806982C8	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 9/9 votes. UC1 counterpart 8068ADC8: DVD/NAND worker 2026-11-22: NAND libState (2=ready): nandIsInitialized 802bb32c lwz -0x50d8
+8019E18C	802C9320	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802bb610 (75 ins) = UC2 802c9320 (75 ins). UC1 counterpart 802BB610: DVD/NAND worker 2026-11-22: NANDInit
+8019EAD0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): DVD/NAND worker 2026-11-22: NANDCheck not linked; OPUC links NANDCheckAsync 802bc1ac
+8019C800	802C7C10	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b9f00 (35 ins) = UC2 802c7c10 (35 ins). UC1 counterpart 802B9F00: DVD/NAND worker 2026-11-22: NANDOpen: nandOpen(...,0,0)
+8019CA80	802C7E90	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802ba180 (27 ins) = UC2 802c7e90 (27 ins). UC1 counterpart 802BA180: DVD/NAND worker 2026-11-22: NANDClose
+8019B7A4	802C70C0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact-ordered UC1 802b93b0 (26 ins) = UC2 802c70c0 (26 ins). UC1 counterpart 802B93B0: DVD/NAND worker 2026-11-22: NANDRead: ISFS_Read 802b6a0c -> IOS_Read 802b79b0
+8019B884	802C71A0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact-ordered UC1 802b9490 (26 ins) = UC2 802c71a0 (26 ins). UC1 counterpart 802B9490: DVD/NAND worker 2026-11-22: NANDWrite: ISFS_Write 802b6ad0 -> IOS_Write 802b7bb8 (Dolphin signature swapped Read/Write)
+8019B80C	802C7128	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact-ordered UC1 802b9418 (30 ins) = UC2 802c7128 (30 ins). UC1 counterpart 802B9418: DVD/NAND worker 2026-11-22: NANDReadAsync
+8019B8EC	802C7208	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact-ordered UC1 802b94f8 (30 ins) = UC2 802c7208 (30 ins). UC1 counterpart 802B94F8: DVD/NAND worker 2026-11-22: NANDWriteAsync
+8019BF4C	802C75EC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b98dc (34 ins) = UC2 802c75ec (34 ins). UC1 counterpart 802B98DC: DVD/NAND worker 2026-11-22: NANDGetLength: ISFS_GetFileStats 802b68ac
+8019BBE0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): DVD/NAND worker 2026-11-22: NANDCreateDir (sync) not linked
+8019BEE8	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): DVD/NAND worker 2026-11-22: NANDMove not linked
+8019C380	802C791C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b9c0c (25 ins) = UC2 802c791c (25 ins). UC1 counterpart 802B9C0C: DVD/NAND worker 2026-11-22: NANDGetStatus
+8019E770	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): DVD/NAND worker 2026-11-22: NANDGetType (sync) not linked
+8015BC80	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): DVD/NAND worker 2026-11-22: contentFastOpenNAND (libcnt): no counterpart found
+8015BCF8	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): DVD/NAND worker 2026-11-22: contentReadNAND (libcnt): no counterpart found
+8019C918	802C7D28	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802ba018 (30 ins) = UC2 802c7d28 (30 ins). UC1 counterpart 802BA018: DVD/NAND worker 2026-11-22: NANDOpenAsync: nandOpen(..,1,0)
+8019C990	802C7DA0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802ba090 (30 ins) = UC2 802c7da0 (30 ins). UC1 counterpart 802BA090: DVD/NAND worker 2026-11-22: NANDPrivateOpenAsync: nandOpen(..,1,1)
+8019CAEC	802C7EFC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802ba1ec (34 ins) = UC2 802c7efc (34 ins). UC1 counterpart 802BA1EC: DVD/NAND worker 2026-11-22: NANDCloseAsync
+8019C048	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): DVD/NAND worker 2026-11-22: NANDGetLengthAsync not linked
+8019D104	802C7F84	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802ba274 (11 ins) = UC2 802c7f84 (11 ins). UC1 counterpart 802BA274: DVD/NAND worker 2026-11-22: NANDPrivateSafeOpenAsync
+8019BCC8	802C7574	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact-ordered UC1 802b9864 (30 ins) = UC2 802c7574 (30 ins). UC1 counterpart 802B9864: DVD/NAND worker 2026-11-22: NANDPrivateCreateDirAsync: nandCreateDir(..,1,1)
+8019B524	802C6D68	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact-ordered UC1 802b9058 (30 ins) = UC2 802c6d68 (30 ins). UC1 counterpart 802B9058: DVD/NAND worker 2026-11-22: NANDPrivateCreateAsync: nandCreate(..,1,1)
+8019C448	802C7A68	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b9d58 (33 ins) = UC2 802c7a68 (33 ins). UC1 counterpart 802B9D58: DVD/NAND worker 2026-11-22: NANDPrivateGetStatusAsync
+8019E7B4	802C9C5C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802bbf4c (18 ins) = UC2 802c9c5c (18 ins). UC1 counterpart 802BBF4C: DVD/NAND worker 2026-11-22: NANDPrivateGetTypeAsync
+8019CB74	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): DVD/NAND worker 2026-11-22: NANDSafeOpen (sync) not linked
+8019CF28	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): DVD/NAND worker 2026-11-22: NANDSafeClose (sync) not linked
+80385920	80696190	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 29/29 votes. UC1 counterpart 80688CC8: DVD/NAND worker 2026-11-22: __fsFd: ISFS_OpenLib 802b5714 stw -0x71d8
+80385928	80696198	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 1/1 votes. UC1 counterpart 80688CD0: DVD/NAND worker 2026-11-22: "/dev/fs": ISFS_OpenLib 802b56fc subi r4,r13,0x71d0
+803867F0	80698298	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068AD98: DVD/NAND worker 2026-11-22: IPC current buffer hi: IPCGetBufferHi 802b6d60 lwz -0x5108
+80386770	80698278	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 4/4 votes. UC1 counterpart 8068AD78: DVD/NAND worker 2026-11-22: ISFS heap initialised: ISFS_OpenLib -0x5128
+80386774	8069827C	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068AD7C: DVD/NAND worker 2026-11-22: ISFS heap base: -0x5124
+8038677C	80698284	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 2/2 votes. UC1 counterpart 8068AD84: DVD/NAND worker 2026-11-22: ISFS arena lo: -0x511c
+80386780	80698288	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068AD88: DVD/NAND worker 2026-11-22: ISFS arena hi: -0x5118
+80386784	8069828C	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 31/31 votes. UC1 counterpart 8068AD8C: DVD/NAND worker 2026-11-22: ISFS heap handle: -0x5114
+80169BCC	802C3394	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b5684 (74 ins) = UC2 802c3394 (74 ins). UC1 counterpart 802B5684: DVD/NAND worker 2026-11-22: ISFS_OpenLib
+80193040	802C4A80	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 802b6d70 (2 ins) = UC2 802c4a80 (2 ins). UC1 counterpart 802B6D70: DVD/NAND worker 2026-11-22: IPCSetBufferLo: stw r3,-0x510c(r13)
+801938F8	802C5338	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b7628 (72 ins) = UC2 802c5338 (72 ins). UC1 counterpart 802B7628: DVD/NAND worker 2026-11-22: IOS_Open (cmd 1)
+801938FC	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): DVD/NAND worker 2026-11-22: IOS_Open body entry in MKWii; OPUC 802b762c is mid-function (not a start)
+80193AD8	802C5518	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b7808 (42 ins) = UC2 802c5518 (42 ins). UC1 counterpart 802B7808: DVD/NAND worker 2026-11-22: IOS_Close
+80193C80	802C56C0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b79b0 (66 ins) = UC2 802c56c0 (66 ins). UC1 counterpart 802B79B0: DVD/NAND worker 2026-11-22: IOS_Read
+80193E88	802C58C8	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b7bb8 (66 ins) = UC2 802c58c8 (66 ins). UC1 counterpart 802B7BB8: DVD/NAND worker 2026-11-22: IOS_Write
+80194070	802C5AB0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b7da0 (58 ins) = UC2 802c5ab0 (58 ins). UC1 counterpart 802B7DA0: DVD/NAND worker 2026-11-22: IOS_Seek
+80194290	802C5CD0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b7fc0 (76 ins) = UC2 802c5cd0 (76 ins). UC1 counterpart 802B7FC0: DVD/NAND worker 2026-11-22: IOS_Ioctl
+801945E0	802C6020	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b8310 (55 ins) = UC2 802c6020 (55 ins). UC1 counterpart 802B8310: DVD/NAND worker 2026-11-22: IOS_Ioctlv
+801937E0	802C5220	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b7510 (70 ins) = UC2 802c5220 (70 ins). UC1 counterpart 802B7510: DVD/NAND worker 2026-11-22: IOS_OpenAsync
+80193A18	802C5458	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b7748 (48 ins) = UC2 802c5458 (48 ins). UC1 counterpart 802B7748: DVD/NAND worker 2026-11-22: IOS_CloseAsync
+80193B80	802C55C0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b78b0 (64 ins) = UC2 802c55c0 (64 ins). UC1 counterpart 802B78B0: DVD/NAND worker 2026-11-22: IOS_ReadAsync
+80193D88	802C57C8	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b7ab8 (64 ins) = UC2 802c57c8 (64 ins). UC1 counterpart 802B7AB8: DVD/NAND worker 2026-11-22: IOS_WriteAsync
+80193F90	802C59D0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b7cc0 (56 ins) = UC2 802c59d0 (56 ins). UC1 counterpart 802B7CC0: DVD/NAND worker 2026-11-22: IOS_SeekAsync
+80194158	802C5B98	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b7e88 (78 ins) = UC2 802c5b98 (78 ins). UC1 counterpart 802B7E88: DVD/NAND worker 2026-11-22: IOS_IoctlAsync
+801944FC	802C5F3C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b822c (57 ins) = UC2 802c5f3c (57 ins). UC1 counterpart 802B822C: DVD/NAND worker 2026-11-22: IOS_IoctlvAsync
+80193010	802C4A50	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b6d40 (4 ins) = UC2 802c4a50 (4 ins). UC1 counterpart 802B6D40: DVD/NAND worker 2026-11-22: IPCReadReg: lwzx 0xCD000000+reg*4
+80193020	802C4A60	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802b6d50 (4 ins) = UC2 802c4a60 (4 ins). UC1 counterpart 802B6D50: DVD/NAND worker 2026-11-22: IPCWriteReg
+80386940	80697D40	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 13/13 votes. UC1 counterpart 8068A850: VI/OS worker 2026-11-22: StmEhRegistered: __OSInitSTM 80276578; OSSetPowerCallback 802763f0
+80386948	80697D48	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 6/6 votes. UC1 counterpart 8068A858: VI/OS worker 2026-11-22: PowerCallback: OSSetPowerCallback 802763ec stw -0x5648(r13)
+801ABC0C	802843F4	code via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): inside exact pair UC1 80276790 = UC2 80284368, +0x8c. UC1 counterpart 8027681C: VI/OS worker 2026-11-22: __OSDefaultPowerCallback (blr): OSSetPowerCallback 802763e4; reset default is 80276818
+80386B38	80697EC0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 2/2 votes. UC1 counterpart 8068A9C0: VI/OS worker 2026-11-22: VI IsInitialized (32-bit): VIInit 802833f8/80283414
+80386B44	80697ECC	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068A9CC: VI/OS worker 2026-11-22: VI dimming-pending (32-bit): VIInit 802838e4; __VIRetraceHandler 80282d84
+80386BA0	80697F28	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 1/1 votes. UC1 counterpart 8068AA28: VI/OS worker 2026-11-22: VI CurrBufAddr by offset (+0x303E88): __VIRetraceHandler 80282af4 (NextBufAddr is 8068AA2C)
+80386BA8	80697F30	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 6/6 votes. UC1 counterpart 8068AA30: VI/OS worker 2026-11-22: VI CurrTvMode: VIInit 80283670
+80386BB4	80697F3C	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 5/5 votes. UC1 counterpart 8068AA3C: VI/OS worker 2026-11-22: VI PostCB: VISetPostRetraceCallback 80283098
+80386BB8	80697F40	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 4/4 votes. UC1 counterpart 8068AA40: VI/OS worker 2026-11-22: VI PreCB: VISetPreRetraceCallback 80283054
+80386BC0	80697F48	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 3/3 votes. UC1 counterpart 8068AA48: VI/OS worker 2026-11-22: VI retraceQueue: VIWaitForRetrace 8028394c
+80386BE4	80697F6C	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 10/10 votes. UC1 counterpart 8068AA6C: VI/OS worker 2026-11-22: VI retraceCount: VIGetRetraceCount 80284adc
+80350864	80600E94	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 805f39d0 and 805f3a28, both +0xd4c0. UC1 counterpart 805F39D4: VI/OS worker 2026-11-22: HorVer.DispSizeX (HorVer 805F39D0, VIConfigure 80284058)
+80350866	80600E96	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 805f39d0 and 805f3a28, both +0xd4c0. UC1 counterpart 805F39D6: VI/OS worker 2026-11-22: HorVer.DispSizeY (VIConfigure 802840ac)
+80350872	80600EA2	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 805f39d0 and 805f3a28, both +0xd4c0. UC1 counterpart 805F39E2: VI/OS worker 2026-11-22: HorVer.FBSizeX (VIConfigure 8028405c)
+8035087C	80600EAC	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 805f39d0 and 805f3a28, both +0xd4c0. UC1 counterpart 805F39EC: VI/OS worker 2026-11-22: HorVer.PanSizeY (VIConfigure 8028406c)
+80350890	80600EC0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): bracketed by 805f39d0 and 805f3a28, both +0xd4c0. UC1 counterpart 805F3A00: VI/OS worker 2026-11-22: HorVer.bufAddr: VISetNextFrameBuffer 80284a24
+8029CEB0	805C4E58	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 1/1 votes. UC1 counterpart 805B7B58: VI/OS worker 2026-11-22: SC area table: SCGetProductArea 802be980
+8029CEF8	805C4EA0	data via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): 1/1 votes. UC1 counterpart 805B7BA0: VI/OS worker 2026-11-22: SC game-region table: SCGetProductGameRegion 802bea04 (5 entries + 0xFF)
+803869E0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: SCGetProductCode not linked
+801A1F58	8027B3EC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026d814 (54 ins) = UC2 8027b3ec (54 ins). UC1 counterpart 8026D814: VI/OS worker 2026-11-22: OSLoadContext
+801A15EC	8027AA18	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026ce40 (5 ins) = UC2 8027aa18 (5 ins). UC1 counterpart 8026CE40: VI/OS worker 2026-11-22: DCEnable
+801A1600	8027AA2C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026ce54 (11 ins) = UC2 8027aa2c (11 ins). UC1 counterpart 8026CE54: VI/OS worker 2026-11-22: DCInvalidateRange (dcbi)
+801A162C	8027AA58	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026ce80 (12 ins) = UC2 8027aa58 (12 ins). UC1 counterpart 8026CE80: VI/OS worker 2026-11-22: DCFlushRange
+801A165C	8027AA88	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026ceb0 (12 ins) = UC2 8027aa88 (12 ins). UC1 counterpart 8026CEB0: VI/OS worker 2026-11-22: DCStoreRange
+801A168C	8027AAB8	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026cee0 (11 ins) = UC2 8027aab8 (11 ins). UC1 counterpart 8026CEE0: VI/OS worker 2026-11-22: DCFlushRangeNoSync
+801A16B8	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: DCStoreRangeNoSync not linked
+801A16E4	8027AAE4	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026cf0c (11 ins) = UC2 8027aae4 (11 ins). UC1 counterpart 8026CF0C: VI/OS worker 2026-11-22: DCZeroRange
+801A1710	8027AB10	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026cf38 (13 ins) = UC2 8027ab10 (13 ins). UC1 counterpart 8026CF38: VI/OS worker 2026-11-22: ICInvalidateRange
+801A1744	8027AB44	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026cf6c (4 ins) = UC2 8027ab44 (4 ins). UC1 counterpart 8026CF6C: VI/OS worker 2026-11-22: ICFlashInvalidate
+801A1754	8027AB54	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026cf7c (5 ins) = UC2 8027ab54 (5 ins). UC1 counterpart 8026CF7C: VI/OS worker 2026-11-22: ICEnable
+801A1834	8027AC34	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026d05c (14 ins) = UC2 8027ac34 (14 ins). UC1 counterpart 8026D05C: VI/OS worker 2026-11-22: LCEnable
+801A186C	8027AC6C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026d094 (10 ins) = UC2 8027ac6c (10 ins). UC1 counterpart 8026D094: VI/OS worker 2026-11-22: LCDisable
+801A1894	8027AC94	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026d0bc (9 ins) = UC2 8027ac94 (9 ins). UC1 counterpart 8026D0BC: VI/OS worker 2026-11-22: LCLoadBlocks
+801A18B8	8027ACB8	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026d0e0 (9 ins) = UC2 8027acb8 (9 ins). UC1 counterpart 8026D0E0: VI/OS worker 2026-11-22: LCStoreBlocks
+801A197C	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: LCQueueLength not linked
+801A1988	8027AE1C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026d244 (5 ins) = UC2 8027ae1c (5 ins). UC1 counterpart 8026D244: VI/OS worker 2026-11-22: LCQueueWait
+801A98B0	80282514	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8027493c (3 ins) = UC2 80282514 (3 ins). UC1 counterpart 8027493C: VI/OS worker 2026-11-22: OSGetCurrentThread (lwz 0x800000E4)
+801A4EC4	8027DB30	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026ff58 (134 ins) = UC2 8027db30 (134 ins). UC1 counterpart 8026FF58: VI/OS worker 2026-11-22: OSFatal
+801301B4	802E2940	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 802d4c30 (1 ins) = UC2 802e2940 (1 ins). UC1 counterpart 802D4C30: VI/OS worker 2026-11-22: GKI_delay
+8019F33C	802785AC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026a9d4 (161 ins) = UC2 802785ac (161 ins). UC1 counterpart 8026A9D4: VI/OS worker 2026-11-22: OSGetConsoleType
+801A8A80	802815DC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80273a04 (7 ins) = UC2 802815dc (7 ins). UC1 counterpart 80273A04: VI/OS worker 2026-11-22: OSResetSystem
+80006348	800042E0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 800042e0 (9 ins) = UC2 800042e0 (9 ins). UC1 counterpart 800042E0: VI/OS worker 2026-11-22: __init_hardware
+8012E574	802781D0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a5f8 (2 ins) = UC2 802781d0 (2 ins). UC1 counterpart 8026A5F8: VI/OS worker 2026-11-22: PPCMfhid0
+8012E57C	802781D8	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a600 (2 ins) = UC2 802781d8 (2 ins). UC1 counterpart 8026A600: VI/OS worker 2026-11-22: PPCMthid0
+8012E594	802781F0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a618 (2 ins) = UC2 802781f0 (2 ins). UC1 counterpart 8026A618: VI/OS worker 2026-11-22: PPCMtdec
+8012E59C	802781F8	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a620 (2 ins) = UC2 802781f8 (2 ins). UC1 counterpart 8026A620: VI/OS worker 2026-11-22: PPCSync
+8012E5A4	80278200	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026a628 (5 ins) = UC2 80278200 (5 ins). UC1 counterpart 8026A628: VI/OS worker 2026-11-22: PPCHalt
+8012E5B8	80278214	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a63c (2 ins) = UC2 80278214 (2 ins). UC1 counterpart 8026A63C: VI/OS worker 2026-11-22: PPCMtmmcr0
+8012E5C0	8027821C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a644 (2 ins) = UC2 8027821c (2 ins). UC1 counterpart 8026A644: VI/OS worker 2026-11-22: PPCMtmmcr1
+8012E5C8	80278224	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a64c (2 ins) = UC2 80278224 (2 ins). UC1 counterpart 8026A64C: VI/OS worker 2026-11-22: PPCMtpmc1
+8012E5D0	8027822C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a654 (2 ins) = UC2 8027822c (2 ins). UC1 counterpart 8026A654: VI/OS worker 2026-11-22: PPCMtpmc2
+8012E5D8	80278234	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a65c (2 ins) = UC2 80278234 (2 ins). UC1 counterpart 8026A65C: VI/OS worker 2026-11-22: PPCMtpmc3
+8012E5E0	8027823C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a664 (2 ins) = UC2 8027823c (2 ins). UC1 counterpart 8026A664: VI/OS worker 2026-11-22: PPCMtpmc4
+8012E638	80278294	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a6bc (2 ins) = UC2 80278294 (2 ins). UC1 counterpart 8026A6BC: VI/OS worker 2026-11-22: PPCMthid2
+8012E640	8027829C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026a6c4 (3 ins) = UC2 8027829c (3 ins). UC1 counterpart 8026A6C4: VI/OS worker 2026-11-22: PPCMfwpar
+8012E64C	802782A8	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 8026a6d0 (2 ins) = UC2 802782a8 (2 ins). UC1 counterpart 8026A6D0: VI/OS worker 2026-11-22: PPCMtwpar
+8012E654	802782B0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026a6d8 (10 ins) = UC2 802782b0 (10 ins). UC1 counterpart 8026A6D8: VI/OS worker 2026-11-22: PPCDisableSpeculation
+801A65AC	8027F5BC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802719e4 (5 ins) = UC2 8027f5bc (5 ins). UC1 counterpart 802719E4: VI/OS worker 2026-11-22: OSDisableInterrupts
+801A65C0	8027F5D0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802719f8 (5 ins) = UC2 8027f5d0 (5 ins). UC1 counterpart 802719F8: VI/OS worker 2026-11-22: OSEnableInterrupts
+801A65D4	8027F5E4	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80271a0c (9 ins) = UC2 8027f5e4 (9 ins). UC1 counterpart 80271A0C: VI/OS worker 2026-11-22: OSRestoreInterrupts
+801A65F8	8027F608	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80271a30 (5 ins) = UC2 8027f608 (5 ins). UC1 counterpart 80271A30: VI/OS worker 2026-11-22: __OSSetInterruptHandler
+801A66E0	8027F6F0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80271b18 (151 ins) = UC2 8027f6f0 (151 ins). UC1 counterpart 80271B18: VI/OS worker 2026-11-22: SetInterruptMask
+801AB75C	80283F84	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact-ordered UC1 802763ac (59 ins) = UC2 80283f84 (59 ins). UC1 counterpart 802763AC: VI/OS worker 2026-11-22: OSSetPowerCallback
+801A25D0	8027B938	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 8026dd60 (35 ins) = UC2 8027b938 (35 ins). UC1 counterpart 8026DD60: VI/OS worker 2026-11-22: OSReport
+801AACA8	8028377C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80275ba4 (42 ins) = UC2 8028377c (42 ins). UC1 counterpart 80275BA4: VI/OS worker 2026-11-22: OSSleepTicks
+801AA1D4	80282DD0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802751f8 (120 ins) = UC2 80282dd0 (120 ins). UC1 counterpart 802751F8: VI/OS worker 2026-11-22: OSCancelThread
+801AA3AC	80282FB0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802753d8 (80 ins) = UC2 80282fb0 (80 ins). UC1 counterpart 802753D8: VI/OS worker 2026-11-22: OSJoinThread
+801AA4EC	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: OSDetachThread not linked
+801AA6A8	80283388	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802757b0 (101 ins) = UC2 80283388 (101 ins). UC1 counterpart 802757B0: VI/OS worker 2026-11-22: OSSuspendThread (called by OSSleepTicks 80275c18)
+801AAD5C	80283824	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80275c4c (6 ins) = UC2 80283824 (6 ins). UC1 counterpart 80275C4C: VI/OS worker 2026-11-22: OSGetTime
+801B0220	802CA80C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802bcafc (71 ins) = UC2 802ca80c (71 ins). UC1 counterpart 802BCAFC: VI/OS worker 2026-11-22: SCCheckStatus
+801B1BE4	802CC0D0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802be3c0 (21 ins) = UC2 802cc0d0 (21 ins). UC1 counterpart 802BE3C0: VI/OS worker 2026-11-22: SCGetAspectRatio
+801B1CAC	802CC198	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802be488 (21 ins) = UC2 802cc198 (21 ins). UC1 counterpart 802BE488: VI/OS worker 2026-11-22: SCGetEuRgb60Mode
+801B2424	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: SCGetProductCode not linked
+801B2460	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: SCGetProductSN not linked
+801B24C8	802CC6F0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802be9e0 (33 ins) = UC2 802cc6f0 (33 ins). UC1 counterpart 802BE9E0: VI/OS worker 2026-11-22: SCGetProductGameRegion
+801AE4A0	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: OSIsTitleInstalled not linked
+801AD1D4	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: OSCheckInstall not linked
+801B94A4	802910F8	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 802833e4 (338 ins) = UC2 802910f8 (338 ins). UC1 counterpart 802833E4: VI/OS worker 2026-11-22: VIInit
+801B9934	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: VIInit case 0 label (mid-function 80283874)
+801B993C	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: VIInit case 1 label (mid-function 8028387c)
+801B9944	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: VIInit case 2 label (mid-function 80283884)
+801B90F4	80290D48	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact-ordered UC1 80283034 (17 ins) = UC2 80290d48 (17 ins). UC1 counterpart 80283034: VI/OS worker 2026-11-22: VISetPreRetraceCallback
+801B9138	80290D8C	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact-ordered UC1 80283078 (17 ins) = UC2 80290d8c (17 ins). UC1 counterpart 80283078: VI/OS worker 2026-11-22: VISetPostRetraceCallback
+801BAD38	802929E4	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80284cd0 (15 ins) = UC2 802929e4 (15 ins). UC1 counterpart 80284CD0: VI/OS worker 2026-11-22: VIGetDTVStatus
+801B9F6C	80291BC0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 80283eac (441 ins) = UC2 80291bc0 (441 ins). UC1 counterpart 80283EAC: VI/OS worker 2026-11-22: VIConfigure
+801BAB24	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: VIGetNextFrameBuffer not linked
+801BABA4	802927F0	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): call UC1 80284adc (2 ins) = UC2 802927f0 (2 ins). UC1 counterpart 80284ADC: VI/OS worker 2026-11-22: VIGetRetraceCount
+801671D0	804C5C78	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 804b7e24 (21 ins) = UC2 804c5c78 (21 ins). UC1 counterpart 804B7E24: VI/OS worker 2026-11-22: ESP_InitLib
+80167224	804C5CCC	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 804b7e78 (18 ins) = UC2 804c5ccc (18 ins). UC1 counterpart 804B7E78: VI/OS worker 2026-11-22: ESP_CloseLib
+8016799C	804C6200	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 804b83ac (38 ins) = UC2 804c6200 (38 ins). UC1 counterpart 804B83AC: VI/OS worker 2026-11-22: ESP_GetTitleId
+80167904	804C6168	func via masked-bytes match (tools/uc1-uc2-match.mjs 2026-12-01): exact UC1 804b8314 (38 ins) = UC2 804c6168 (38 ins). UC1 counterpart 804B8314: VI/OS worker 2026-11-22: ESP_GetDataDir
+8055531C	unbound	kept unbound as in UC1 (same RVL SDK build; translated code runs): VI/OS worker 2026-11-22: MKWii game code (RelProlog)

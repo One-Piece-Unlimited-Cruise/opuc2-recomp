@@ -1,0 +1,297 @@
+# Manual RVL SDK names for tools/build-function-map.mjs --project opuc2 (highest priority after thunk families).
+# ADDR<TAB>Name<TAB>evidence (RIUPAF main.dol / Ghidra project opuc2 only; never a UC1 row)
+80278330	DBInit	__start bl at 80004158 (first call after the debugger-flag branch); Dolphin signature candidates DBInit|_restgpr_14 (dsy_matches.txt)
+80278ed8	OSInit	__start bl at 8000415c; reads the OS banner "<< RVL_SDK - OS release build: Feb 24 2009 ..." (805aea08) at 80278ef4
+80286b74	__init_user	__start bl at 80004194, right before main (800041a0) and the exit tail branch (800041a4); 0x68 bytes before exit
+803fe22c	main	__start bl at 800041a0 (last call before b exit at 800041a4)
+80004000	__check_pad3	Ghidra opuc2 2026-12-01: __start bl at 80004180 (if *0x800030E6); tests pad word 0x800030E4 &0xEEF == 0xEEF, tail-calls OSResetSystem 802815dc
+80004028	__set_debug_bba	Ghidra opuc2 2026-12-01: li r0,1; stb r0,-0x5610(r13); __start bl at 800040c8 when debug monitor type (0x800030E8) is 4
+80004034	__get_debug_bba	Ghidra opuc2 2026-12-01: lbz r3,-0x5610(r13); __start bl at 80004184, result gates InitMetroTRK_BBA 802c07c4 (bl at 80004190)
+800042e0	__init_hardware	Ghidra opuc2 2026-12-01: __start bl at 80004040; sets MSR[FP] (ori r0,r0,0x2000), calls __OSPSInit 8027981c, __OSFPRInit 80278418, __OSCacheInit 8027af78
+80004304	__flush_cache	Ghidra opuc2 2026-12-01: dcbst/sync/icbi loop; __init_data 80004238 calls it after each memcpy 80004338 of the ROM copy table 0x80006420
+8000443c	memset	Ghidra opuc2 2026-12-01: __init_data 80004238 calls it with value 0 for each bss table entry (0x800064A4); calls __fill_mem 80004388 and returns dst
+80278200	PPCHalt	Ghidra opuc2 2026-12-01: sync then endless loop; called at the end of exit 80286bdc; base.a PPCArch block 802781c0..
+802815dc	OSResetSystem	Ghidra opuc2 2026-12-01: __check_pad3 80004000 tail-calls it with r3=r4=r5=0
+8027b938	OSReport	Ghidra opuc2 2026-12-01: OSInit 80278ed8 calls it at 80279160-8027916c with the OS banner pointer lwz -0x73E0(r13)
+80279704	__OSSetExceptionHandler	Ghidra opuc2 2026-12-01: __OSInitAlarm 80279934 calls it with exception 8 (decrementer) after checking __OSGetExceptionHandler 80279718
+80279718	__OSGetExceptionHandler	Ghidra opuc2 2026-12-01: __OSInitAlarm 80279934 calls it with 8 and compares the result with DecrementerExceptionHandler 8027a024
+8027a024	DecrementerExceptionHandler	Ghidra opuc2 2026-12-01: __OSInitAlarm 80279934 compares the exception-8 handler with 0x8027A024 before installing it
+8027a500	OSSetMEM1ArenaHi	Ghidra opuc2 2026-12-01: 2-instruction setter of r13-0x56B0; OSInit bl at 8027907c with __ArenaHi 0x81700000 (lis r3,0x8170 at 80279074) or *0x80003110
+8027a508	OSSetMEM2ArenaHi	Ghidra opuc2 2026-12-01: 2-instruction setter of r13-0x56AC; OSInit bl at 80279108 with *0x80003128
+8027a510	OSSetArenaHi	Ghidra opuc2 2026-12-01: 2-instruction arena-hi setter between OSSetMEM2ArenaHi 8027a508 and OSSetMEM1ArenaLo 8027a518
+8027a518	OSSetMEM1ArenaLo	Ghidra opuc2 2026-12-01: 2-instruction setter of r13-0x73A8; OSInit bl at 80279050 with __ArenaLo 0x806AFFC0 (lis 0x806B; subi 0x40 at 80278fe8) or *0x8000310C
+8027a520	OSSetMEM2ArenaLo	Ghidra opuc2 2026-12-01: 2-instruction setter of r13-0x73A4; OSInit bl at 802790f4 with *0x80003124 (bumped to 0x90000800 when below it)
+80288148	DVDInit	Ghidra opuc2 2026-12-01: loads the DVD banner pointer lwz -0x7328(r13) at 80288168; called by OSInit at 8027936c
+802910f8	VIInit	Ghidra opuc2 2026-12-01: loads the VI banner pointer lwz -0x72F0(r13) at 80291118
+80295a44	PADInit	Ghidra opuc2 2026-12-01: loads the PAD banner pointer lwz -0x72B8(r13) at 80295a64
+80296da0	AXInit	Ghidra opuc2 2026-12-01: loads the AX banner pointer lwz -0x7290(r13) at 80296db8
+802c9320	NANDInit	Ghidra opuc2 2026-12-01: loads the NAND banner pointer lwz -0x71A0(r13) at 802c940c
+802cf81c	WPADInit	Ghidra opuc2 2026-12-01: loads the WPAD banner pointer lwz -0x7040(r13) at 802cf9ac
+80312b70	KPADInit	Ghidra opuc2 2026-12-01: loads the KPAD banner pointer lwz -0x6F48(r13) at 80312f68; passes KPAD callback 80313220 (80312c70)
+8027945c	OSExceptionInit	Ghidra opuc2 2026-12-01: OSInit bl at 80279110; references "Installing OSDBIntegrator" (802794a4) and "Exceptions initialized..." (80279640)
+80279934	__OSInitAlarm	Ghidra opuc2 2026-12-01: OSInit bl at 80279118; clears the alarm queue r13-0x56C8, installs the decrementer handler (exception 8), registers reset/shutdown function 0x805AEF18 via 80280ae8
+80106910	THPPlayerInit	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80104ca0 (65 ins) = UC2 80106910 (65 ins); UC1 name from projects/opuc1/MAP.txt
+801072ac	THPPlayerPlay	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8010563c (97 ins) = UC2 801072ac (97 ins); UC1 name from projects/opuc1/MAP.txt
+80107c98	THPPlayerGetVideoInfo	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80106028 (18 ins) = UC2 80107c98 (18 ins); UC1 name from projects/opuc1/MAP.txt
+80107ce0	THPPlayerGetAudioInfo	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80106070 (18 ins) = UC2 80107ce0 (18 ins); UC1 name from projects/opuc1/MAP.txt
+80107d28	THPPlayerGetTotalFrame	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 801060b8 (9 ins) = UC2 80107d28 (9 ins); UC1 name from projects/opuc1/MAP.txt
+802781d0	PPCMfhid0	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a5f8 (2 ins) = UC2 802781d0 (2 ins); UC1 name from projects/opuc1/MAP.txt
+802781d8	PPCMthid0	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a600 (2 ins) = UC2 802781d8 (2 ins); UC1 name from projects/opuc1/MAP.txt
+802781f0	PPCMtdec	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a618 (2 ins) = UC2 802781f0 (2 ins); UC1 name from projects/opuc1/MAP.txt
+802781f8	PPCSync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a620 (2 ins) = UC2 802781f8 (2 ins); UC1 name from projects/opuc1/MAP.txt
+80278214	PPCMtmmcr0	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a63c (2 ins) = UC2 80278214 (2 ins); UC1 name from projects/opuc1/MAP.txt
+8027821c	PPCMtmmcr1	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a644 (2 ins) = UC2 8027821c (2 ins); UC1 name from projects/opuc1/MAP.txt
+80278224	PPCMtpmc1	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a64c (2 ins) = UC2 80278224 (2 ins); UC1 name from projects/opuc1/MAP.txt
+8027822c	PPCMtpmc2	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a654 (2 ins) = UC2 8027822c (2 ins); UC1 name from projects/opuc1/MAP.txt
+80278234	PPCMtpmc3	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a65c (2 ins) = UC2 80278234 (2 ins); UC1 name from projects/opuc1/MAP.txt
+8027823c	PPCMtpmc4	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a664 (2 ins) = UC2 8027823c (2 ins); UC1 name from projects/opuc1/MAP.txt
+8027828c	PPCMfhid2	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a6b4 (2 ins) = UC2 8027828c (2 ins); UC1 name from projects/opuc1/MAP.txt
+80278294	PPCMthid2	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a6bc (2 ins) = UC2 80278294 (2 ins); UC1 name from projects/opuc1/MAP.txt
+8027829c	PPCMfwpar	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026a6c4 (3 ins) = UC2 8027829c (3 ins); UC1 name from projects/opuc1/MAP.txt
+802782a8	PPCMtwpar	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026a6d0 (2 ins) = UC2 802782a8 (2 ins); UC1 name from projects/opuc1/MAP.txt
+802782b0	PPCDisableSpeculation	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026a6d8 (10 ins) = UC2 802782b0 (10 ins); UC1 name from projects/opuc1/MAP.txt
+802785ac	OSGetConsoleType	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026a9d4 (161 ins) = UC2 802785ac (161 ins); UC1 name from projects/opuc1/MAP.txt
+8027aa18	DCEnable	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026ce40 (5 ins) = UC2 8027aa18 (5 ins); UC1 name from projects/opuc1/MAP.txt
+8027aa2c	DCInvalidateRange	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026ce54 (11 ins) = UC2 8027aa2c (11 ins); UC1 name from projects/opuc1/MAP.txt
+8027aa58	DCFlushRange	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026ce80 (12 ins) = UC2 8027aa58 (12 ins); UC1 name from projects/opuc1/MAP.txt
+8027aa88	DCStoreRange	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026ceb0 (12 ins) = UC2 8027aa88 (12 ins); UC1 name from projects/opuc1/MAP.txt
+8027aab8	DCFlushRangeNoSync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026cee0 (11 ins) = UC2 8027aab8 (11 ins); UC1 name from projects/opuc1/MAP.txt
+8027aae4	DCZeroRange	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026cf0c (11 ins) = UC2 8027aae4 (11 ins); UC1 name from projects/opuc1/MAP.txt
+8027ab10	ICInvalidateRange	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026cf38 (13 ins) = UC2 8027ab10 (13 ins); UC1 name from projects/opuc1/MAP.txt
+8027ab44	ICFlashInvalidate	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026cf6c (4 ins) = UC2 8027ab44 (4 ins); UC1 name from projects/opuc1/MAP.txt
+8027ab54	ICEnable	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026cf7c (5 ins) = UC2 8027ab54 (5 ins); UC1 name from projects/opuc1/MAP.txt
+8027ac34	LCEnable	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026d05c (14 ins) = UC2 8027ac34 (14 ins); UC1 name from projects/opuc1/MAP.txt
+8027ac6c	LCDisable	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026d094 (10 ins) = UC2 8027ac6c (10 ins); UC1 name from projects/opuc1/MAP.txt
+8027ac94	LCLoadBlocks	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026d0bc (9 ins) = UC2 8027ac94 (9 ins); UC1 name from projects/opuc1/MAP.txt
+8027acb8	LCStoreBlocks	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026d0e0 (9 ins) = UC2 8027acb8 (9 ins); UC1 name from projects/opuc1/MAP.txt
+8027acdc	LCLoadData	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 8026d104 (40 ins) = UC2 8027acdc (40 ins); UC1 name from projects/opuc1/MAP.txt
+8027ae1c	LCQueueWait	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026d244 (5 ins) = UC2 8027ae1c (5 ins); UC1 name from projects/opuc1/MAP.txt
+8027b3ec	OSLoadContext	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026d814 (54 ins) = UC2 8027b3ec (54 ins); UC1 name from projects/opuc1/MAP.txt
+8027b4c4	OSGetStackPointer	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8026d8ec (2 ins) = UC2 8027b4c4 (2 ins); UC1 name from projects/opuc1/MAP.txt
+8027b52c	OSClearContext	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026d954 (9 ins) = UC2 8027b52c (9 ins); UC1 name from projects/opuc1/MAP.txt
+8027b550	OSInitContext	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026d978 (47 ins) = UC2 8027b550 (47 ins); UC1 name from projects/opuc1/MAP.txt
+8027db30	OSFatal	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8026ff58 (134 ins) = UC2 8027db30 (134 ins); UC1 name from projects/opuc1/MAP.txt
+8027f5bc	OSDisableInterrupts	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802719e4 (5 ins) = UC2 8027f5bc (5 ins); UC1 name from projects/opuc1/MAP.txt
+8027f5d0	OSEnableInterrupts	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802719f8 (5 ins) = UC2 8027f5d0 (5 ins); UC1 name from projects/opuc1/MAP.txt
+8027f5e4	OSRestoreInterrupts	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80271a0c (9 ins) = UC2 8027f5e4 (9 ins); UC1 name from projects/opuc1/MAP.txt
+8027f608	__OSSetInterruptHandler	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80271a30 (5 ins) = UC2 8027f608 (5 ins); UC1 name from projects/opuc1/MAP.txt
+8027f6f0	SetInterruptMask	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80271b18 (151 ins) = UC2 8027f6f0 (151 ins); UC1 name from projects/opuc1/MAP.txt
+80280698	__OSInitMemoryProtection	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80272ac0 (51 ins) = UC2 80280698 (51 ins); UC1 name from projects/opuc1/MAP.txt
+802815ac	OSGetResetCode	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802739d4 (12 ins) = UC2 802815ac (12 ins); UC1 name from projects/opuc1/MAP.txt
+80282514	OSGetCurrentThread	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8027493c (3 ins) = UC2 80282514 (3 ins); UC1 name from projects/opuc1/MAP.txt
+80282dd0	OSCancelThread	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802751f8 (120 ins) = UC2 80282dd0 (120 ins); UC1 name from projects/opuc1/MAP.txt
+80282fb0	OSJoinThread	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802753d8 (80 ins) = UC2 80282fb0 (80 ins); UC1 name from projects/opuc1/MAP.txt
+8028377c	OSSleepTicks	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80275ba4 (42 ins) = UC2 8028377c (42 ins); UC1 name from projects/opuc1/MAP.txt
+80283824	OSGetTime	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80275c4c (6 ins) = UC2 80283824 (6 ins); UC1 name from projects/opuc1/MAP.txt
+80283e70	__OSGetIPCBufferHi	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80276298 (2 ins) = UC2 80283e70 (2 ins); UC1 name from projects/opuc1/MAP.txt
+80283e78	__OSGetIPCBufferLo	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 802762a0 (2 ins) = UC2 80283e78 (2 ins); UC1 name from projects/opuc1/MAP.txt
+80283e98	OSSetResetCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802762c0 (59 ins) = UC2 80283e98 (59 ins); UC1 name from projects/opuc1/MAP.txt
+80283f84	OSSetPowerCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802763ac (59 ins) = UC2 80283f84 (59 ins); UC1 name from projects/opuc1/MAP.txt
+802843f8	__OSStateEventHandler	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80276820 (85 ins) = UC2 802843f8 (85 ins); UC1 name from projects/opuc1/MAP.txt
+80285c5c	__OSInitPlayTime	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80278084 (86 ins) = UC2 80285c5c (86 ins); UC1 name from projects/opuc1/MAP.txt
+80287648	__DVDFSInit	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80279a70 (12 ins) = UC2 80287648 (12 ins); UC1 name from projects/opuc1/MAP.txt
+8028ad40	stateReady	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8027d168 (202 ins) = UC2 8028ad40 (202 ins); UC1 name from projects/opuc1/MAP.txt
+8028c378	DVDCancelAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8027e7a0 (217 ins) = UC2 8028c378 (217 ins); UC1 name from projects/opuc1/MAP.txt
+8028c6dc	DVDCancel	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8027eb04 (57 ins) = UC2 8028c6dc (57 ins); UC1 name from projects/opuc1/MAP.txt
+8028c7c0	DVDGetCurrentDiskID	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8027ebe8 (4 ins) = UC2 8028c7c0 (4 ins); UC1 name from projects/opuc1/MAP.txt
+8028cca0	__DVDClearWaitingQueue	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8027ef8c (14 ins) = UC2 8028cca0 (14 ins); UC1 name from projects/opuc1/MAP.txt
+8028db58	__DVDCheckDevice	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8027fe44 (162 ins) = UC2 8028db58 (162 ins); UC1 name from projects/opuc1/MAP.txt
+8028ed00	DVDLowClosePartition	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80280fec (89 ins) = UC2 8028ed00 (89 ins); UC1 name from projects/opuc1/MAP.txt
+8028eff8	DVDLowStopMotor	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802812e4 (101 ins) = UC2 8028eff8 (101 ins); UC1 name from projects/opuc1/MAP.txt
+80290234	DVDLowClearCoverInterrupt	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80282520 (89 ins) = UC2 80290234 (89 ins); UC1 name from projects/opuc1/MAP.txt
+80290538	__VIRetraceHandler	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80282824 (516 ins) = UC2 80290538 (516 ins); UC1 name from projects/opuc1/MAP.txt
+80290d48	VISetPreRetraceCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 80283034 (17 ins) = UC2 80290d48 (17 ins); UC1 name from projects/opuc1/MAP.txt
+80290d8c	VISetPostRetraceCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 80283078 (17 ins) = UC2 80290d8c (17 ins); UC1 name from projects/opuc1/MAP.txt
+80291bc0	VIConfigure	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80283eac (441 ins) = UC2 80291bc0 (441 ins); UC1 name from projects/opuc1/MAP.txt
+802927f0	VIGetRetraceCount	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80284adc (2 ins) = UC2 802927f0 (2 ins); UC1 name from projects/opuc1/MAP.txt
+80292984	VIGetScanMode	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80284c70 (24 ins) = UC2 80292984 (24 ins); UC1 name from projects/opuc1/MAP.txt
+802929e4	VIGetDTVStatus	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80284cd0 (15 ins) = UC2 802929e4 (15 ins); UC1 name from projects/opuc1/MAP.txt
+8029681c	AIRegisterDMACallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 80288b08 (17 ins) = UC2 8029681c (17 ins); UC1 name from projects/opuc1/MAP.txt
+802968dc	AIStartDMA	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80288bc8 (5 ins) = UC2 802968dc (5 ins); UC1 name from projects/opuc1/MAP.txt
+802968f0	AIStopDMA	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80288bdc (5 ins) = UC2 802968f0 (5 ins); UC1 name from projects/opuc1/MAP.txt
+80296904	AIGetDMABytesLeft	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80288bf0 (4 ins) = UC2 80296904 (4 ins); UC1 name from projects/opuc1/MAP.txt
+80296914	AIGetDMAStartAddr	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80288c00 (6 ins) = UC2 80296914 (6 ins); UC1 name from projects/opuc1/MAP.txt
+8029692c	AIGetDMALength	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80288c18 (4 ins) = UC2 8029692c (4 ins); UC1 name from projects/opuc1/MAP.txt
+8029693c	AICheckInit	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80288c28 (2 ins) = UC2 8029693c (2 ins); UC1 name from projects/opuc1/MAP.txt
+80296ac4	AIReset	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80288db0 (3 ins) = UC2 80296ac4 (3 ins); UC1 name from projects/opuc1/MAP.txt
+80298678	__AXOutNewFrame	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028a964 (152 ins) = UC2 80298678 (152 ins); UC1 name from projects/opuc1/MAP.txt
+802988d8	__AXOutAiCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028abc4 (47 ins) = UC2 802988d8 (47 ins); UC1 name from projects/opuc1/MAP.txt
+80298994	__AXDSPResumeCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028ac80 (26 ins) = UC2 80298994 (26 ins); UC1 name from projects/opuc1/MAP.txt
+802989fc	__AXOutInitDSP	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028ace8 (60 ins) = UC2 802989fc (60 ins); UC1 name from projects/opuc1/MAP.txt
+80298aec	__AXOutInit	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028add8 (126 ins) = UC2 80298aec (126 ins); UC1 name from projects/opuc1/MAP.txt
+80298ce4	__AXOutQuit	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028afd0 (26 ins) = UC2 80298ce4 (26 ins); UC1 name from projects/opuc1/MAP.txt
+80298d4c	AXRegisterCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 8028b038 (17 ins) = UC2 80298d4c (17 ins); UC1 name from projects/opuc1/MAP.txt
+80299bac	__AXVPBInit	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028be98 (174 ins) = UC2 80299bac (174 ins); UC1 name from projects/opuc1/MAP.txt
+8029a0a0	AXGetMaxVoices	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8028c38c (2 ins) = UC2 8029a0a0 (2 ins); UC1 name from projects/opuc1/MAP.txt
+8029bbe4	AXFXReverbStdExpGetMemSize	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028ded0 (24 ins) = UC2 8029bbe4 (24 ins); UC1 name from projects/opuc1/MAP.txt
+8029bc44	AXFXReverbStdExpInit	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028df30 (95 ins) = UC2 8029bc44 (95 ins); UC1 name from projects/opuc1/MAP.txt
+8029bdc0	AXFXReverbStdExpSettings	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028e0ac (52 ins) = UC2 8029bdc0 (52 ins); UC1 name from projects/opuc1/MAP.txt
+8029be90	AXFXReverbStdExpSettingsUpdate	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028e17c (45 ins) = UC2 8029be90 (45 ins); UC1 name from projects/opuc1/MAP.txt
+8029bf44	AXFXReverbStdExpShutdown	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028e230 (21 ins) = UC2 8029bf44 (21 ins); UC1 name from projects/opuc1/MAP.txt
+8029bf98	AXFXReverbStdExpCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028e284 (219 ins) = UC2 8029bf98 (219 ins); UC1 name from projects/opuc1/MAP.txt
+8029d43c	DSPCheckMailToDSP	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8028f728 (4 ins) = UC2 8029d43c (4 ins); UC1 name from projects/opuc1/MAP.txt
+8029d44c	DSPCheckMailFromDSP	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8028f738 (4 ins) = UC2 8029d44c (4 ins); UC1 name from projects/opuc1/MAP.txt
+8029d45c	DSPReadMailFromDSP	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028f748 (5 ins) = UC2 8029d45c (5 ins); UC1 name from projects/opuc1/MAP.txt
+8029d470	DSPSendMailToDSP	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028f75c (5 ins) = UC2 8029d470 (5 ins); UC1 name from projects/opuc1/MAP.txt
+8029d544	DSPCheckInit	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 8028f830 (2 ins) = UC2 8029d544 (2 ins); UC1 name from projects/opuc1/MAP.txt
+8029d54c	DSPAddTask	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028f838 (28 ins) = UC2 8029d54c (28 ins); UC1 name from projects/opuc1/MAP.txt
+8029d5bc	DSPCancelTask	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028f8a8 (16 ins) = UC2 8029d5bc (16 ins); UC1 name from projects/opuc1/MAP.txt
+8029d5fc	DSPAssertTask	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8028f8e8 (47 ins) = UC2 8029d5fc (47 ins); UC1 name from projects/opuc1/MAP.txt
+8029e854	__GXInitGX	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80290b40 (581 ins) = UC2 8029e854 (581 ins); UC1 name from projects/opuc1/MAP.txt
+8029f9bc	__GXIsGPFifoReady	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80291ca8 (2 ins) = UC2 8029f9bc (2 ins); UC1 name from projects/opuc1/MAP.txt
+8029f9c4	GXGetCPUFifo	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80291cb0 (36 ins) = UC2 8029f9c4 (36 ins); UC1 name from projects/opuc1/MAP.txt
+8029fa54	GXGetFifoCount	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80291d40 (2 ins) = UC2 8029fa54 (2 ins); UC1 name from projects/opuc1/MAP.txt
+8029fa5c	GXGetFifoWrap	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80291d48 (2 ins) = UC2 8029fa5c (2 ins); UC1 name from projects/opuc1/MAP.txt
+8029fa64	GXSetBreakPtCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 80291d50 (17 ins) = UC2 8029fa64 (17 ins); UC1 name from projects/opuc1/MAP.txt
+802a0310	GXClearVtxDesc	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802925fc (13 ins) = UC2 802a0310 (13 ins); UC1 name from projects/opuc1/MAP.txt
+802a0728	GXSetArray	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80292a14 (16 ins) = UC2 802a0728 (16 ins); UC1 name from projects/opuc1/MAP.txt
+802a0768	GXInvalidateVtxCache	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80292a54 (4 ins) = UC2 802a0768 (4 ins); UC1 name from projects/opuc1/MAP.txt
+802a09a0	GXSetNumTexGens	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80292c8c (9 ins) = UC2 802a09a0 (9 ins); UC1 name from projects/opuc1/MAP.txt
+802a09c4	GXSetMisc	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80292cb0 (35 ins) = UC2 802a09c4 (35 ins); UC1 name from projects/opuc1/MAP.txt
+802a0aac	GXResetWriteGatherPipe	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80292d98 (13 ins) = UC2 802a0aac (13 ins); UC1 name from projects/opuc1/MAP.txt
+802a0df8	GXSetDrawDone	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802930e4 (41 ins) = UC2 802a0df8 (41 ins); UC1 name from projects/opuc1/MAP.txt
+802a0e9c	GXPixModeSync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293188 (9 ins) = UC2 802a0e9c (9 ins); UC1 name from projects/opuc1/MAP.txt
+802a0ec0	GXPokeAlphaMode	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802931ac (4 ins) = UC2 802a0ec0 (4 ins); UC1 name from projects/opuc1/MAP.txt
+802a0ed0	GXPokeAlphaRead	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802931bc (6 ins) = UC2 802a0ed0 (6 ins); UC1 name from projects/opuc1/MAP.txt
+802a0ee8	GXPokeAlphaUpdate	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802931d4 (5 ins) = UC2 802a0ee8 (5 ins); UC1 name from projects/opuc1/MAP.txt
+802a0f58	GXPokeColorUpdate	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293244 (5 ins) = UC2 802a0f58 (5 ins); UC1 name from projects/opuc1/MAP.txt
+802a0f6c	GXPokeDstAlpha	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293258 (6 ins) = UC2 802a0f6c (6 ins); UC1 name from projects/opuc1/MAP.txt
+802a0f84	GXPokeDither	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293270 (5 ins) = UC2 802a0f84 (5 ins); UC1 name from projects/opuc1/MAP.txt
+802a0f98	GXPokeZMode	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293284 (7 ins) = UC2 802a0f98 (7 ins); UC1 name from projects/opuc1/MAP.txt
+802a0fb4	GXSetDrawSyncCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802932a0 (17 ins) = UC2 802a0fb4 (17 ins); UC1 name from projects/opuc1/MAP.txt
+802a107c	GXSetDrawDoneCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 80293368 (17 ins) = UC2 802a107c (17 ins); UC1 name from projects/opuc1/MAP.txt
+802a1640	GXSetLineWidth	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8029392c (13 ins) = UC2 802a1640 (13 ins); UC1 name from projects/opuc1/MAP.txt
+802a1674	GXSetPointSize	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293960 (13 ins) = UC2 802a1674 (13 ins); UC1 name from projects/opuc1/MAP.txt
+802a16a8	GXEnableTexOffsets	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293994 (15 ins) = UC2 802a16a8 (15 ins); UC1 name from projects/opuc1/MAP.txt
+802a16e4	GXSetCullMode	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802939d0 (10 ins) = UC2 802a16e4 (10 ins); UC1 name from projects/opuc1/MAP.txt
+802a170c	GXSetCoPlanar	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802939f8 (15 ins) = UC2 802a170c (15 ins); UC1 name from projects/opuc1/MAP.txt
+802a1748	__GXSetGenMode	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293a34 (9 ins) = UC2 802a1748 (9 ins); UC1 name from projects/opuc1/MAP.txt
+802a176c	GXAdjustForOverscan	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293a58 (78 ins) = UC2 802a176c (78 ins); UC1 name from projects/opuc1/MAP.txt
+802a18a4	GXSetDispCopySrc	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293b90 (16 ins) = UC2 802a18a4 (16 ins); UC1 name from projects/opuc1/MAP.txt
+802a18e4	GXSetTexCopySrc	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293bd0 (16 ins) = UC2 802a18e4 (16 ins); UC1 name from projects/opuc1/MAP.txt
+802a1924	GXSetDispCopyDst	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293c10 (9 ins) = UC2 802a1924 (9 ins); UC1 name from projects/opuc1/MAP.txt
+802a1a64	GXSetDispCopyFrame2Field	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293d50 (8 ins) = UC2 802a1a64 (8 ins); UC1 name from projects/opuc1/MAP.txt
+802a1a84	GXSetCopyClamp	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80293d70 (10 ins) = UC2 802a1a84 (10 ins); UC1 name from projects/opuc1/MAP.txt
+802a2004	GXSetDispCopyGamma	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802942f0 (5 ins) = UC2 802a2004 (5 ins); UC1 name from projects/opuc1/MAP.txt
+802a22ac	GXClearBoundingBox	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80294598 (14 ins) = UC2 802a22ac (14 ins); UC1 name from projects/opuc1/MAP.txt
+802a22e4	GXInitLightAttn	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802945d0 (7 ins) = UC2 802a22e4 (7 ins); UC1 name from projects/opuc1/MAP.txt
+802a2300	GXInitLightPos	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802945ec (4 ins) = UC2 802a2300 (4 ins); UC1 name from projects/opuc1/MAP.txt
+802a2310	GXInitSpecularDir	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802945fc (67 ins) = UC2 802a2310 (67 ins); UC1 name from projects/opuc1/MAP.txt
+802a241c	GXInitSpecularDirHA	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80294708 (11 ins) = UC2 802a241c (11 ins); UC1 name from projects/opuc1/MAP.txt
+802a2448	GXInitLightColor	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80294734 (3 ins) = UC2 802a2448 (3 ins); UC1 name from projects/opuc1/MAP.txt
+802a24d0	GXSetChanAmbColor	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802947bc (54 ins) = UC2 802a24d0 (54 ins); UC1 name from projects/opuc1/MAP.txt
+802a25a8	GXSetChanMatColor	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80294894 (54 ins) = UC2 802a25a8 (54 ins); UC1 name from projects/opuc1/MAP.txt
+802a2680	GXSetNumChans	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8029496c (9 ins) = UC2 802a2680 (9 ins); UC1 name from projects/opuc1/MAP.txt
+802a2c84	GXInitTexObjWrapMode	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80294f70 (5 ins) = UC2 802a2c84 (5 ins); UC1 name from projects/opuc1/MAP.txt
+802a2c98	GXInitTexObjTlut	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80294f84 (2 ins) = UC2 802a2c98 (2 ins); UC1 name from projects/opuc1/MAP.txt
+802a2ca0	GXInitTexObjFilter	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80294f8c (10 ins) = UC2 802a2ca0 (10 ins); UC1 name from projects/opuc1/MAP.txt
+802a2cc8	GXInitTexObjUserData	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80294fb4 (2 ins) = UC2 802a2cc8 (2 ins); UC1 name from projects/opuc1/MAP.txt
+802a2cd0	GXGetTexObjUserData	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80294fbc (2 ins) = UC2 802a2cd0 (2 ins); UC1 name from projects/opuc1/MAP.txt
+802a2cd8	GXGetTexObjWidth	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80294fc4 (5 ins) = UC2 802a2cd8 (5 ins); UC1 name from projects/opuc1/MAP.txt
+802a2cec	GXGetTexObjHeight	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80294fd8 (5 ins) = UC2 802a2cec (5 ins); UC1 name from projects/opuc1/MAP.txt
+802a2d00	GXGetTexObjFmt	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80294fec (2 ins) = UC2 802a2d00 (2 ins); UC1 name from projects/opuc1/MAP.txt
+802a2d08	GXGetTexObjWrapS	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80294ff4 (3 ins) = UC2 802a2d08 (3 ins); UC1 name from projects/opuc1/MAP.txt
+802a2d14	GXGetTexObjWrapT	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80295000 (3 ins) = UC2 802a2d14 (3 ins); UC1 name from projects/opuc1/MAP.txt
+802a2d20	GXGetTexObjMipMap	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8029500c (3 ins) = UC2 802a2d20 (3 ins); UC1 name from projects/opuc1/MAP.txt
+802a2d2c	GXGetTexObjTlut	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80295018 (2 ins) = UC2 802a2d2c (2 ins); UC1 name from projects/opuc1/MAP.txt
+802a2eec	GXInitTlutObj	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802951d8 (10 ins) = UC2 802a2eec (10 ins); UC1 name from projects/opuc1/MAP.txt
+802a305c	GXInitTlutRegion	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80295348 (8 ins) = UC2 802a305c (8 ins); UC1 name from projects/opuc1/MAP.txt
+802a30c4	GXSetTexRegionCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802953b0 (5 ins) = UC2 802a30c4 (5 ins); UC1 name from projects/opuc1/MAP.txt
+802a30d8	GXSetTlutRegionCallback	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802953c4 (5 ins) = UC2 802a30d8 (5 ins); UC1 name from projects/opuc1/MAP.txt
+802a39c4	GXSetNumIndStages	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80295cb0 (8 ins) = UC2 802a39c4 (8 ins); UC1 name from projects/opuc1/MAP.txt
+802a3a2c	GXSetTevIndWarp	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80295d18 (21 ins) = UC2 802a3a2c (21 ins); UC1 name from projects/opuc1/MAP.txt
+802a3bd0	__GXUpdateBPMask	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 80295ebc (1 ins) = UC2 802a3bd0 (1 ins); UC1 name from projects/opuc1/MAP.txt
+802a3bd4	__GXSetIndirectMask	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80295ec0 (12 ins) = UC2 802a3bd4 (12 ins); UC1 name from projects/opuc1/MAP.txt
+802a3c04	__GXFlushTextureState	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80295ef0 (9 ins) = UC2 802a3c04 (9 ins); UC1 name from projects/opuc1/MAP.txt
+802a3cbc	GXSetTevColorIn	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80295fa8 (16 ins) = UC2 802a3cbc (16 ins); UC1 name from projects/opuc1/MAP.txt
+802a3cfc	GXSetTevAlphaIn	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80295fe8 (16 ins) = UC2 802a3cfc (16 ins); UC1 name from projects/opuc1/MAP.txt
+802a3d3c	GXSetTevColorOp	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296028 (22 ins) = UC2 802a3d3c (22 ins); UC1 name from projects/opuc1/MAP.txt
+802a3d94	GXSetTevAlphaOp	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296080 (22 ins) = UC2 802a3d94 (22 ins); UC1 name from projects/opuc1/MAP.txt
+802a3f0c	GXSetTevKColorSel	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802961f8 (20 ins) = UC2 802a3f0c (20 ins); UC1 name from projects/opuc1/MAP.txt
+802a3f5c	GXSetTevKAlphaSel	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296248 (20 ins) = UC2 802a3f5c (20 ins); UC1 name from projects/opuc1/MAP.txt
+802a3fac	GXSetTevSwapMode	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296298 (15 ins) = UC2 802a3fac (15 ins); UC1 name from projects/opuc1/MAP.txt
+802a4064	GXSetAlphaCompare	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296350 (14 ins) = UC2 802a4064 (14 ins); UC1 name from projects/opuc1/MAP.txt
+802a4284	GXSetNumTevStages	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296570 (9 ins) = UC2 802a4284 (9 ins); UC1 name from projects/opuc1/MAP.txt
+802a42a8	GXSetFog	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296594 (139 ins) = UC2 802a42a8 (139 ins); UC1 name from projects/opuc1/MAP.txt
+802a4648	GXSetColorUpdate	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296934 (11 ins) = UC2 802a4648 (11 ins); UC1 name from projects/opuc1/MAP.txt
+802a4674	GXSetAlphaUpdate	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296960 (11 ins) = UC2 802a4674 (11 ins); UC1 name from projects/opuc1/MAP.txt
+802a46a0	GXSetZMode	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8029698c (13 ins) = UC2 802a46a0 (13 ins); UC1 name from projects/opuc1/MAP.txt
+802a46d4	GXSetZCompLoc	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802969c0 (12 ins) = UC2 802a46d4 (12 ins); UC1 name from projects/opuc1/MAP.txt
+802a47ac	GXSetDither	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296a98 (11 ins) = UC2 802a47ac (11 ins); UC1 name from projects/opuc1/MAP.txt
+802a47d8	GXSetDstAlpha	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296ac4 (12 ins) = UC2 802a47d8 (12 ins); UC1 name from projects/opuc1/MAP.txt
+802a4808	GXSetFieldMask	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296af4 (13 ins) = UC2 802a4808 (13 ins); UC1 name from projects/opuc1/MAP.txt
+802a48ac	GXBeginDisplayList	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296b98 (45 ins) = UC2 802a48ac (45 ins); UC1 name from projects/opuc1/MAP.txt
+802a4960	GXEndDisplayList	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296c4c (44 ins) = UC2 802a4960 (44 ins); UC1 name from projects/opuc1/MAP.txt
+802a4c20	GXSetCurrentMtx	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80296f0c (8 ins) = UC2 802a4c20 (8 ins); UC1 name from projects/opuc1/MAP.txt
+802a4d84	GXSetViewportJitter	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80297070 (15 ins) = UC2 802a4d84 (15 ins); UC1 name from projects/opuc1/MAP.txt
+802a4dc0	GXSetViewport	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802970ac (11 ins) = UC2 802a4dc0 (11 ins); UC1 name from projects/opuc1/MAP.txt
+802a4dec	GXSetZScaleOffset	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802970d8 (12 ins) = UC2 802a4dec (12 ins); UC1 name from projects/opuc1/MAP.txt
+802a4e84	GXSetScissorBoxOffset	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80297170 (15 ins) = UC2 802a4e84 (15 ins); UC1 name from projects/opuc1/MAP.txt
+802a4ec0	GXSetClipMode	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802971ac (10 ins) = UC2 802a4ec0 (10 ins); UC1 name from projects/opuc1/MAP.txt
+802a5d0c	__ptmf_scall	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80297ff8 (10 ins) = UC2 802a5d0c (10 ins); UC1 name from projects/opuc1/MAP.txt
+802c3394	ISFS_OpenLib	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802b5684 (74 ins) = UC2 802c3394 (74 ins); UC1 name from projects/opuc1/MAP.txt
+802c4a70	IPCGetBufferHi	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 802b6d60 (2 ins) = UC2 802c4a70 (2 ins); UC1 name from projects/opuc1/MAP.txt
+802c4a78	IPCGetBufferLo	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 802b6d68 (2 ins) = UC2 802c4a78 (2 ins); UC1 name from projects/opuc1/MAP.txt
+802c6ae0	nandCreate	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802b8dd0 (74 ins) = UC2 802c6ae0 (74 ins); UC1 name from projects/opuc1/MAP.txt
+802c6cf0	NANDCreateAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802b8fe0 (30 ins) = UC2 802c6cf0 (30 ins); UC1 name from projects/opuc1/MAP.txt
+802c6d68	NANDPrivateCreateAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802b9058 (30 ins) = UC2 802c6d68 (30 ins); UC1 name from projects/opuc1/MAP.txt
+802c70c0	NANDRead	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802b93b0 (26 ins) = UC2 802c70c0 (26 ins); UC1 name from projects/opuc1/MAP.txt
+802c7128	NANDReadAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802b9418 (30 ins) = UC2 802c7128 (30 ins); UC1 name from projects/opuc1/MAP.txt
+802c71a0	NANDWrite	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802b9490 (26 ins) = UC2 802c71a0 (26 ins); UC1 name from projects/opuc1/MAP.txt
+802c7208	NANDWriteAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802b94f8 (30 ins) = UC2 802c7208 (30 ins); UC1 name from projects/opuc1/MAP.txt
+802c73d0	nandCreateDir	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802b96c0 (75 ins) = UC2 802c73d0 (75 ins); UC1 name from projects/opuc1/MAP.txt
+802c74fc	NANDCreateDirAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802b97ec (30 ins) = UC2 802c74fc (30 ins); UC1 name from projects/opuc1/MAP.txt
+802c7574	NANDPrivateCreateDirAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802b9864 (30 ins) = UC2 802c7574 (30 ins); UC1 name from projects/opuc1/MAP.txt
+802c75ec	NANDGetLength	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802b98dc (34 ins) = UC2 802c75ec (34 ins); UC1 name from projects/opuc1/MAP.txt
+802c791c	NANDGetStatus	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802b9c0c (25 ins) = UC2 802c791c (25 ins); UC1 name from projects/opuc1/MAP.txt
+802c79e4	NANDGetStatusAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802b9cd4 (33 ins) = UC2 802c79e4 (33 ins); UC1 name from projects/opuc1/MAP.txt
+802c7a68	NANDPrivateGetStatusAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802b9d58 (33 ins) = UC2 802c7a68 (33 ins); UC1 name from projects/opuc1/MAP.txt
+802c7c10	NANDOpen	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802b9f00 (35 ins) = UC2 802c7c10 (35 ins); UC1 name from projects/opuc1/MAP.txt
+802c7d28	NANDOpenAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802ba018 (30 ins) = UC2 802c7d28 (30 ins); UC1 name from projects/opuc1/MAP.txt
+802c7da0	NANDPrivateOpenAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802ba090 (30 ins) = UC2 802c7da0 (30 ins); UC1 name from projects/opuc1/MAP.txt
+802c7e90	NANDClose	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802ba180 (27 ins) = UC2 802c7e90 (27 ins); UC1 name from projects/opuc1/MAP.txt
+802c7efc	NANDCloseAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802ba1ec (34 ins) = UC2 802c7efc (34 ins); UC1 name from projects/opuc1/MAP.txt
+802c7f84	NANDPrivateSafeOpenAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802ba274 (11 ins) = UC2 802c7f84 (11 ins); UC1 name from projects/opuc1/MAP.txt
+802c85a0	NANDSafeCloseAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802ba890 (65 ins) = UC2 802c85a0 (65 ins); UC1 name from projects/opuc1/MAP.txt
+802c903c	nandIsInitialized	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802bb32c (5 ins) = UC2 802c903c (5 ins); UC1 name from projects/opuc1/MAP.txt
+802c987c	NANDGetCurrentDir	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802bbb6c (31 ins) = UC2 802c987c (31 ins); UC1 name from projects/opuc1/MAP.txt
+802c98f8	NANDGetHomeDir	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802bbbe8 (21 ins) = UC2 802c98f8 (21 ins); UC1 name from projects/opuc1/MAP.txt
+802c9c5c	NANDPrivateGetTypeAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802bbf4c (18 ins) = UC2 802c9c5c (18 ins); UC1 name from projects/opuc1/MAP.txt
+802c9d28	NANDInitBanner	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802bc018 (55 ins) = UC2 802c9d28 (55 ins); UC1 name from projects/opuc1/MAP.txt
+802c9ebc	NANDCheckAsync	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802bc1ac (43 ins) = UC2 802c9ebc (43 ins); UC1 name from projects/opuc1/MAP.txt
+802ca80c	SCCheckStatus	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802bcafc (71 ins) = UC2 802ca80c (71 ins); UC1 name from projects/opuc1/MAP.txt
+802cb8c8	SCFindU8Item	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802bdbb8 (53 ins) = UC2 802cb8c8 (53 ins); UC1 name from projects/opuc1/MAP.txt
+802cb99c	SCFindS8Item	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact-ordered UC1 802bdc8c (53 ins) = UC2 802cb99c (53 ins); UC1 name from projects/opuc1/MAP.txt
+802cc0d0	SCGetAspectRatio	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802be3c0 (21 ins) = UC2 802cc0d0 (21 ins); UC1 name from projects/opuc1/MAP.txt
+802cc198	SCGetEuRgb60Mode	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802be488 (21 ins) = UC2 802cc198 (21 ins); UC1 name from projects/opuc1/MAP.txt
+802cc264	SCGetScreenSaverMode	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802be554 (21 ins) = UC2 802cc264 (21 ins); UC1 name from projects/opuc1/MAP.txt
+802cc6f0	SCGetProductGameRegion	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 802be9e0 (33 ins) = UC2 802cc6f0 (33 ins); UC1 name from projects/opuc1/MAP.txt
+802e2940	GKI_delay	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): call UC1 802d4c30 (1 ins) = UC2 802e2940 (1 ins); UC1 name from projects/opuc1/MAP.txt
+80319ab8	nw4rsnddetailBasicSoundStop	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8030bda8 (122 ins) = UC2 80319ab8 (122 ins); UC1 name from projects/opuc1/MAP.txt
+8031c228	nw4rsnddetailChannelVoiceCallbackFunc	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8030e518 (83 ins) = UC2 8031c228 (83 ins); UC1 name from projects/opuc1/MAP.txt
+8031c374	nw4rsnddetailChannelAllocChannel	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8030e664 (127 ins) = UC2 8031c374 (127 ins); UC1 name from projects/opuc1/MAP.txt
+8031d3f0	nw4rsnddetailExternalSoundPlayerAppendSound	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8030f6e0 (104 ins) = UC2 8031d3f0 (104 ins); UC1 name from projects/opuc1/MAP.txt
+8031d590	nw4rsnddetailExternalSoundPlayerSetPlayableSoundCount	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8030f880 (47 ins) = UC2 8031d590 (47 ins); UC1 name from projects/opuc1/MAP.txt
+8031d694	nw4rsnddetailExternalSoundPlayerdetail_CanPlaySound	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8030f984 (50 ins) = UC2 8031d694 (50 ins); UC1 name from projects/opuc1/MAP.txt
+803288cc	nw4rsndSoundArchivePlayerSetup	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8031abbc (65 ins) = UC2 803288cc (65 ins); UC1 name from projects/opuc1/MAP.txt
+803289d0	nw4rsndSoundArchivePlayerGetRequiredMemSize	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8031acc0 (83 ins) = UC2 803289d0 (83 ins); UC1 name from projects/opuc1/MAP.txt
+80328b1c	nw4rsndSoundArchivePlayerGetRequiredStrmBufferSize	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8031ae0c (19 ins) = UC2 80328b1c (19 ins); UC1 name from projects/opuc1/MAP.txt
+80328b68	nw4rsndSoundArchivePlayerSetupMram	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8031ae58 (204 ins) = UC2 80328b68 (204 ins); UC1 name from projects/opuc1/MAP.txt
+8032a538	nw4rsndSoundArchivePlayerPrepareStrmImpl	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8031c828 (110 ins) = UC2 8032a538 (110 ins); UC1 name from projects/opuc1/MAP.txt
+8032adb4	nw4rsndSoundHandleDetachSound	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8031d0a4 (20 ins) = UC2 8032adb4 (20 ins); UC1 name from projects/opuc1/MAP.txt
+8032afac	nw4rsndSoundPlayerdetail_SortPriorityList	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8031d29c (62 ins) = UC2 8032afac (62 ins); UC1 name from projects/opuc1/MAP.txt
+8032b7c8	nw4rsndSoundStartabledetail_StartSound	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8031dab8 (24 ins) = UC2 8032b7c8 (24 ins); UC1 name from projects/opuc1/MAP.txt
+8032b870	nw4rsndSoundSystemInitSoundSystem	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 8031db60 (110 ins) = UC2 8032b870 (110 ins); UC1 name from projects/opuc1/MAP.txt
+80333914	nw4rsnddetailVoiceManagerAllocVoice	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 80325c04 (111 ins) = UC2 80333914 (111 ins); UC1 name from projects/opuc1/MAP.txt
+804c5c78	ESP_InitLib	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 804b7e24 (21 ins) = UC2 804c5c78 (21 ins); UC1 name from projects/opuc1/MAP.txt
+804c5ccc	ESP_CloseLib	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 804b7e78 (18 ins) = UC2 804c5ccc (18 ins); UC1 name from projects/opuc1/MAP.txt
+804c6168	ESP_GetDataDir	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 804b8314 (38 ins) = UC2 804c6168 (38 ins); UC1 name from projects/opuc1/MAP.txt
+804c6200	ESP_GetTitleId	masked-bytes match (tools/uc1-uc2-match.mjs, 2026-12-01): exact UC1 804b83ac (38 ins) = UC2 804c6200 (38 ins); UC1 name from projects/opuc1/MAP.txt
+801bbba8	g_EnemyAction__CondJumpRoll	function start missing from the RIUPAF Ghidra export: code pointer formed by paired functions, 5/5 votes (UC1 fn 801b6a78+0 unpaired); UC1 ROUPAF start 801b6a78 g_EnemyAction__CondJumpRoll (tools/uc1-uc2-match.mjs 2026-12-01). Entry follows a b thunk / is a callback target, so the translator needs it as a start
+801bbbc4	g_EnemyAction__CondPlayerNear	function start missing from the RIUPAF Ghidra export: code pointer formed by paired functions, 2/2 votes (UC1 fn 801b6a94+0 unpaired); UC1 ROUPAF start 801b6a94 g_EnemyAction__CondPlayerNear (tools/uc1-uc2-match.mjs 2026-12-01). Entry follows a b thunk / is a callback target, so the translator needs it as a start
+801bbbd4	g_EnemyAction__CondAirborne	function start missing from the RIUPAF Ghidra export: code pointer formed by paired functions, 12/12 votes (UC1 fn 801b6aa4+0 unpaired); UC1 ROUPAF start 801b6aa4 g_EnemyAction__CondAirborne (tools/uc1-uc2-match.mjs 2026-12-01). Entry follows a b thunk / is a callback target, so the translator needs it as a start
+801bbc08	g_EnemyAction__CondPlayerInSidestepRange	function start missing from the RIUPAF Ghidra export: code pointer formed by paired functions, 1/1 votes (UC1 fn 801b6ad8+0 unpaired); UC1 ROUPAF start 801b6ad8 g_EnemyAction__CondPlayerInSidestepRange (tools/uc1-uc2-match.mjs 2026-12-01). Entry follows a b thunk / is a callback target, so the translator needs it as a start
+801bbce4	g_EnemyAction__CondHitLaunched	function start missing from the RIUPAF Ghidra export: code pointer formed by paired functions, 1/1 votes (UC1 fn 801b6bb4+0 unpaired); UC1 ROUPAF start 801b6bb4 g_EnemyAction__CondHitLaunched (tools/uc1-uc2-match.mjs 2026-12-01). Entry follows a b thunk / is a callback target, so the translator needs it as a start
+801bbdc0	g_EnemyAction__CondPlayerNotNear	function start missing from the RIUPAF Ghidra export: code pointer formed by paired functions, 2/2 votes (UC1 fn 801b6c90+0 unpaired); UC1 ROUPAF start 801b6c90 g_EnemyAction__CondPlayerNotNear (tools/uc1-uc2-match.mjs 2026-12-01). Entry follows a b thunk / is a callback target, so the translator needs it as a start
+802989e8	__AXDSPDoneCallback	function start missing from the RIUPAF Ghidra export: inside exact pair UC1 8028ac80 = UC2 80298994, +0x54; UC1 ROUPAF start 8028acd4 __AXDSPDoneCallback (tools/uc1-uc2-match.mjs 2026-12-01). Entry follows a b thunk / is a callback target, so the translator needs it as a start
+802989f8	__AXDSPRequestCallback	function start missing from the RIUPAF Ghidra export: inside exact pair UC1 8028ac80 = UC2 80298994, +0x64; UC1 ROUPAF start 8028ace4 __AXDSPRequestCallback (tools/uc1-uc2-match.mjs 2026-12-01). Entry follows a b thunk / is a callback target, so the translator needs it as a start

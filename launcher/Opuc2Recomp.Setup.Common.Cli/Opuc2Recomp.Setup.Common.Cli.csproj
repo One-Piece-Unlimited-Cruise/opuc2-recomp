@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Opuc2Recomp.Setup.Common.Cli</RootNamespace>
+    <AssemblyName>Opuc2Recomp.Setup.Common.Cli</AssemblyName>
+    <Authors>One Piece: Unlimited Recompilation Episode 2 contributors</Authors>
+    <Product>One Piece: Unlimited Recompilation Episode 2</Product>
+    <Description>Packaging-time helper: resolves (downloading if needed) the nodtool binary bundled by build-appimage.sh and Build-Installer.ps1</Description>
+    <DebugType>embedded</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Opuc2Recomp.Setup.Common\Opuc2Recomp.Setup.Common.csproj" />
+  </ItemGroup>
+</Project>
