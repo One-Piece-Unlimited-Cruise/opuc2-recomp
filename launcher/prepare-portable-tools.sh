@@ -28,7 +28,11 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 workspace=$(cd "$script_dir/.." && pwd)
 
 llvm_version=22.1.8
-# The release of this repository that carries the slim LLVM archives (toolchain.yml).
+# The release that carries the slim LLVM archives (toolchain.yml). r4 was built and published by the
+# Episode 1 repository (opuc1-recomp); this repository has no toolchain release of its own yet. The
+# archives are pinned by SHA-256 below, so pushing a toolchain-* tag here and switching
+# slim_llvm_repository changes nothing but where they are downloaded from.
+slim_llvm_repository=One-Piece-Unlimited-Cruise-Episode-1/opuc1-recomp
 slim_llvm_release=toolchain-llvm-22.1.8-r4
 cmake_version=4.3.3
 ninja_version=1.13.2
@@ -130,7 +134,7 @@ else
     }
     llvm_archive="$downloads/$slim_llvm_asset"
     download_verified "$llvm_archive" \
-        "https://github.com/One-Piece-Unlimited-Cruise-Episode-1/opuc2-recomp/releases/download/$slim_llvm_release/$slim_llvm_asset" \
+        "https://github.com/$slim_llvm_repository/releases/download/$slim_llvm_release/$slim_llvm_asset" \
         "$slim_llvm_sha256"
 fi
 echo "prepare-portable-tools.sh: unpacking $(basename "$llvm_archive")..."
