@@ -297,10 +297,10 @@ std::vector<std::pair<double, double>> BiteBands(const CpuContext& c, uint32_t w
 // screen with the menu scene pushed (AquaDesignerFishing::DataUpdateReady 801aa93c), so it hides with the HUD
 // (pause, catch scene) and goes with it. A DataUpdateReady with flag 0x80 rebuilds that layout and frees what hangs
 // under it, so the assist is released before and rebuilt after it; BeginOrEnd(end) releases it too.
-// UC2 SDA globals (the RIUPAF sbss layout shifted against r13, so each one is mapped on its own, tools/uc1-uc2-match.mjs):
-constexpr uint32_t kSceneDepth = 0x80696CB8;     // r13-0x66A8 (UC1 r13-0x66C0)
-constexpr uint32_t kSceneCurrent = 0x806987D0;   // r13-0x4B90 (UC1 r13-0x4BD0)
-constexpr uint32_t kMenuShellSlot = 0x80697A6C;  // r13-0x58F4 (UC1 r13-0x5918)
+// UC2 SDA globals (RIUPAF sbss offsets from r13; each one is mapped on its own):
+constexpr uint32_t kSceneDepth = 0x80696CB8;     // r13-0x66A8
+constexpr uint32_t kSceneCurrent = 0x806987D0;   // r13-0x4B90
+constexpr uint32_t kMenuShellSlot = 0x80697A6C;  // r13-0x58F4
 constexpr uint32_t kLookupObjectByFileId = 0x8033ADE8;  // ALResource::LookupObjectByFileId(parent, fileId)
 constexpr uint32_t kPushCurrent = 0x803C2D44, kPopCurrent = 0x803C2D74, kSetCurrentScene = 0x803C2E04;
 constexpr uint32_t kGaugeConstruct = 0x80189A28, kGaugeDestruct = 0x80189B5C, kGaugeBind = 0x80189BF0;

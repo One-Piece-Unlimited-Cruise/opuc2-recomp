@@ -28,9 +28,9 @@ int main() {
 #else
         const fs::path root = "/home/player/NAND";
 #endif
-        const auto save = AppendBelowRoot(root, "/title/00010000/524f5550/data/share/system.bin");
+        const auto save = AppendBelowRoot(root, "/title/00010000/52495550/data/share/system.bin");
         Require(save.has_value(), "Ordinary save path must translate");
-        Require(*save == root / "title" / "00010000" / "524f5550" / "data" / "share" / "system.bin",
+        Require(*save == root / "title" / "00010000" / "52495550" / "data" / "share" / "system.bin",
                 "Ordinary save path must keep its components");
         Require(IsBelow(root, *save), "Ordinary save path must stay below the root");
 

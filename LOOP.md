@@ -5,9 +5,9 @@ file as the prompt, or a Ralph loop) and by `opuc-recomp` worker agents for scop
 moves one milestone in [STATUS.md](STATUS.md) or removes one blocker. It never ends without updating STATUS.md.
 
 The game is One Piece Unlimited Cruise 2 (Wii PAL `RIUPAF`); its inputs are in `projects/opuc2/` and every tool
-defaults to that project (`build.ps1 -Project`, `--project` on the node tools). The Unlimited Cruise 1 project
-folder and the addresses in `runtime/src/hle/opuc/` still describe the first game: candidates only, never
-evidence for UC2 until confirmed in Ghidra project `opuc2`.
+defaults to that project (`build.ps1 -Project`, `--project` on the node tools). Addresses in `runtime/src/hle/opuc/`
+that predate the port (2026-12-01) are candidates only, never evidence for UC2 until confirmed in Ghidra project
+`opuc2`.
 
 ## Starting the loop
 

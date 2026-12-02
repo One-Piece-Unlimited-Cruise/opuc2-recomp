@@ -57,7 +57,7 @@ constexpr uint32_t kImageLoadById = 0x80353C78;
 constexpr uint32_t kImageCreateByFourCc = 0x80353A58;
 constexpr uint32_t kShareListAdd = 0x803C8058;
 constexpr uint32_t kTextureShareList = 0x8068DDFC;
-constexpr uint32_t kTextureFactorySlot = 0x80698924;  // UC2 r13 - 0x4A3C (UC1 r13 - 0x4A7C; matcher 7/7 votes)
+constexpr uint32_t kTextureFactorySlot = 0x80698924;  // UC2 r13 - 0x4A3C (matcher 7/7 votes)
 constexpr uint32_t kFourCcGacc = 0x43434147, kFourCcGc32 = 0x32334347;
 
 bool GuestPtr(uint32_t p) { return (p >= 0x80000000u && p < 0x81800000u) || (p >= 0x90000000u && p < 0x94000000u); }  // MEM1, MEM2

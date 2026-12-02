@@ -59,9 +59,10 @@ namespace {
 
 using OpucGuest::Call;
 
-// --- guest addresses (RIUPAF main.dol, ported from ROUPAF by tools/uc1-uc2-match.mjs on 2026-12-01) ---------------
-// CreateMenuData 8015b4b4 (+27 instructions vs UC1), CreateItemList 801719a4 (+59) and MenuItem::Construct 801700f4 (+4)
-// changed in UC2: the pause top buttons and kinds below are UC1 facts. The menu stays off on UC2 unless OPUC_DEV_MENU=1.
+// --- guest addresses (RIUPAF main.dol, ported by masked-bytes function matching on 2026-12-01) ---------------------
+// CreateMenuData 8015b4b4 (+27 instructions), CreateItemList 801719a4 (+59) and MenuItem::Construct 801700f4 (+4)
+// changed against the code this menu was written for: the pause top buttons and kinds below are unchecked on RIUPAF.
+// The menu stays off on UC2 unless OPUC_DEV_MENU=1.
 constexpr uint32_t kCreateMenuData = 0x8015B4B4;
 constexpr uint32_t kCreateContent = 0x8015AE50;
 constexpr uint32_t kPauseTopOnReactivate = 0x8015BE20;

@@ -1,5 +1,5 @@
-// NAND/ISFS HLE: redirects Wii NAND paths (e.g. /title/00010000/524f5550/data/share/system.bin) to
-// <nand_root>\title\00010000\524f5550\data\share\system.bin on the host.
+// NAND/ISFS HLE: redirects Wii NAND paths (e.g. /title/00010000/52495550/data/share/system.bin) to
+// <nand_root>\title\00010000\52495550\data\share\system.bin on the host.
 
 #include "nand_internal.h"
 

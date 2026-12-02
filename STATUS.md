@@ -3,19 +3,15 @@
 The hand-off between sessions. Read this first; update it last. One iteration of the loop is described in
 [LOOP.md](LOOP.md). Measured numbers live in the metrics block below (rewritten by `node programs/Recomp/tools/status.mjs`).
 
-**Baseline (2026-12-01, version 0.9.0).** This repository started as a copy of the Unlimited Cruise 1 recomp
-(One Piece: Unlimited Recompilation Episode 1, release 0.9.10, PAL `ROUPAF`) and now targets One Piece Unlimited
-Cruise Episode 2 (PAL `RIUPAF`, project `projects/opuc2/`). Product names, ids, the launcher (`Opuc2Recomp.Setup.*`),
-the CMake target (`opuc2_recomp` → `opuc2-recomp.exe`) and the version (`launcher/Directory.Build.props`) were reset
-for UC2. The UC1 results are kept next to each milestone, and the UC1 facts further down are leads only: none of them
-counts as UC2 evidence until it is checked on RIUPAF.
+**Baseline (2026-12-01, version 0.9.0).** The recompilation targets One Piece Unlimited Cruise Episode 2 (PAL `RIUPAF`,
+project `projects/opuc2/`); README.md says where the code base came from. Product names, ids, the launcher
+(`Opuc2Recomp.Setup.*`), the CMake target (`opuc2_recomp` → `opuc2-recomp.exe`) and the version
+(`launcher/Directory.Build.props`) are set for UC2. Facts dated before 2026-12-01 further down predate the RIUPAF port:
+they are leads only until checked on RIUPAF.
 
-**UC2 port (2026-12-01).** Both DOLs carry the same RVL SDK build (identical banners, tag `0x4199_60831`), and
-`tools/uc1-uc2-match.mjs` pairs 13,721 of 14,864 RIUPAF functions with ROUPAF ones (12,374 byte-identical once
-address fields are masked, 1,347 more through the call graph) and maps data addresses by unanimous votes of the paired
-functions. `tools/port-uc1-rows.mjs` carried the UC1 rebind overrides and SDK names over through it (every row cites
-the match), and `tools/port-uc1-literals.mjs` rewrote the guest addresses in `runtime/src/hle/opuc/`. The metrics
-block below is the first UC2 measurement.
+**Port (2026-12-01).** The rebind overrides and SDK names in `projects/opuc2/` were carried over by masked-bytes
+function matching (each row cites its match), and the guest addresses in `runtime/src/hle/opuc/` were rewritten to
+RIUPAF. The metrics block below is the first UC2 measurement.
 
 <!-- metrics:begin (tools/status.mjs) -->
 ```json
@@ -48,20 +44,20 @@ block below is the first UC2 measurement.
 
 ## Milestones
 
-| # | Milestone | Proof | State (UC2) | UC1 0.9.10 result (lead only) |
-|---|---|---|---|---|
-| M0 | Whole main.dol translates to C++ with unsupported instructions disallowed | `build/logs/translate.log` exit 0 | done 2026-12-01: 18,968 functions | done 2026-11-22: 18,849 functions (Ghidra list + data-pointer and code-constant seeds) |
-| M1 | Native build links `build/native/opuc2-recomp.exe` | `build.ps1 -Stage compile` exit 0 | done 2026-12-01 | done 2026-11-22 (verified) |
-| M2 | Boots to `main` (RIUPAF `main` 803FE22C, vault main-dol-layout) | run log: `OSExceptionInit: skipped` (OSInit ran) and `[opuc] milestone main` (first GXInit) | done 2026-12-01 | done 2026-11-22: __start → OSInit (IOS53 check, SYSCONF, STM, IPC) → DVDInit → ctors → main (`ALSystem::Main` 803F03D8) → GXInit |
-| M3 | First frame presented (VI/GX init, strap screen draw) | `[opuc] milestone first-draw` + `frame`, `run.ps1 -Shot` screenshot | done 2026-12-01: strap screen, save windows and title at 60 FPS (`build/logs/title_screen.png`) | done 2026-11-22: strap screen at 60 FPS |
-| M4 | Disc reads from `data/extract/DATA`, AAR packs load | `[opuc] dvd read` lines | done 2026-12-01: HomeButton2, sound archives, startlogo, Menu, event/chara, Title, title BGM streams | done 2026-11-22: HomeButton2, resource/En, Menu, event/chara packs, sound archives, startlogo |
-| M4b | Disc reads straight from `data/opuc2.iso` (user requirement) | run with `paths.disc_image` and no extracted tree | open | open |
-| M5 | Strap and logo screens look like Dolphin's | screenshot vs `programs/DolphinHarness` capture | open | in progress: strap screen right by eye, no side-by-side |
-| M6 | Input: virtual Wii Remote + Nunchuk (KPAD) from keyboard/gamepad | scripted A passes the strap screen | in progress: scripted A (state-gated `SB@`) passes the save windows to the title | done 2026-11-22: Play-app keyboard/mouse scheme, gamepad, `OPUC_INPUT_SCRIPT`, mouse camera (`hle/opuc/wiimote_opuc.cpp`, UC1 addresses) |
-| M7 | Title menu, NAND save create/load | save written under the NAND root, reloads | open | in progress: empty-NAND save create, title and Record book menu, Record 1 → Start Game; load untested |
-| M8 | Audio: AX/AXFX mixing, nw4r snd, BGM streams | strap BGM audible, no underruns in log | open | open |
-| M9 | Adventure field loads, player moves, camera follows | harness scenario parity | open | in progress: opening movie + event, Luffy runs / dashes in Fst; camera, combat, parity unchecked |
-| M10 | Battles, events, menus; full playthrough parity with Dolphin | sweep reports | open | open |
+| # | Milestone | Proof | State |
+|---|---|---|---|
+| M0 | Whole main.dol translates to C++ with unsupported instructions disallowed | `build/logs/translate.log` exit 0 | done 2026-12-01: 18,968 functions |
+| M1 | Native build links `build/native/opuc2-recomp.exe` | `build.ps1 -Stage compile` exit 0 | done 2026-12-01 |
+| M2 | Boots to `main` (RIUPAF `main` 803FE22C, vault main-dol-layout) | run log: `OSExceptionInit: skipped` (OSInit ran) and `[opuc] milestone main` (first GXInit) | done 2026-12-01 |
+| M3 | First frame presented (VI/GX init, strap screen draw) | `[opuc] milestone first-draw` + `frame`, `run.ps1 -Shot` screenshot | done 2026-12-01: strap screen, save windows and title at 60 FPS (`build/logs/title_screen.png`) |
+| M4 | Disc reads from `data/extract/DATA`, AAR packs load | `[opuc] dvd read` lines | done 2026-12-01: HomeButton2, sound archives, startlogo, Menu, event/chara, Title, title BGM streams |
+| M4b | Disc reads straight from `data/opuc2.iso` (user requirement) | run with `paths.disc_image` and no extracted tree | open |
+| M5 | Strap and logo screens look like Dolphin's | screenshot vs `programs/DolphinHarness` capture | open |
+| M6 | Input: virtual Wii Remote + Nunchuk (KPAD) from keyboard/gamepad | scripted A passes the strap screen | in progress: scripted A (state-gated `SB@`) passes the save windows to the title |
+| M7 | Title menu, NAND save create/load | save written under the NAND root, reloads | in progress: save created on an empty NAND (Up + A) and reloaded 2026-12-01; new game from the title 2026-12-02; in-game save untested |
+| M8 | Audio: AX/AXFX mixing, nw4r snd, BGM streams | strap BGM audible, no underruns in log | open |
+| M9 | Adventure field loads, player moves, camera follows | harness scenario parity | in progress: the new game reaches the `cn2` field after the opening event (2026-12-02); movement and camera unchecked |
+| M10 | Battles, events, menus; full playthrough parity with Dolphin | sweep reports | open |
 
 ## Current blocker
 
@@ -101,13 +97,13 @@ OPUC_INPUT_SCRIPT="S1@2:A,S1@5:A,S1@8:A,S1@11:A,S1@14:A,S1@17:A,S1@20:A,S1@23:A,
 2. `node tools/check-bindings.mjs` passes 406/406, but the ported `runtime/src/hle/opuc/` modules beyond boot (AI view,
    fishing, PC pictures, tool swings, mouse camera) are unchecked on RIUPAF. The dev menu is off on UC2 (`OPUC_DEV_MENU=1`
    turns it on): CreateMenuData 8015b4b4 (+27 instructions), CreateItemList 801719a4 (+59) and MenuItem::Construct
-   801700f4 (+4) changed against UC1, so its pause-top layout assumptions need a RIUPAF check first.
+   801700f4 (+4) changed against the code the menu was written for, so its pause-top layout assumptions need a
+   RIUPAF check first.
 3. Low-memory disc byte: `system_bridge.cpp` seeds 0x80000004 = 0x41460100 (disc byte 1) while RIUPAF `boot.bin` has
-   `41 46 00 00`. UC1 had the same mismatch (ROUPAF `boot.bin` is also `41 46 00 00`) and booted; compare with Dolphin
-   before changing it.
+   `41 46 00 00`; compare with Dolphin before changing it.
 4. M5/M8: compare the strap and title screens with Dolphin; check audio (title BGM stream opens).
 
-## Inherited UC1 next steps (leads; recheck on RIUPAF before acting)
+## Inherited next steps (from before the port; recheck on RIUPAF before acting)
 
 1. Field parity: walk / dash / attack in Fst and compare with a Dolphin harness capture at the same spot (camera, HUD,
    animation). Also check the movie's aspect: the 640×480 THP (bars baked in) fills the 16:9 window; compare with Dolphin.
@@ -144,21 +140,11 @@ OPUC_INPUT_SCRIPT="S1@2:A,S1@5:A,S1@8:A,S1@11:A,S1@14:A,S1@17:A,S1@20:A,S1@23:A,
   targets after `rfi` (SDK exception-vector templates, copy bounds), 800064A4 (.init) and 8008AF90 (its `b` stays
   inside the owner).
 
-Entries dated before 2026-12-01 were measured on Unlimited Cruise 1 (ROUPAF, 0.9.10). Their addresses and behaviour are
-leads for UC2, not facts, until rechecked in Ghidra project `opuc2`.
+Entries dated before 2026-12-01 predate the RIUPAF port. Their addresses and behaviour are leads, not facts, until
+rechecked in Ghidra project `opuc2`.
 
-- UC2 port tools (2026-12-01): `tools/uc1-uc2-match.mjs [--query a,b | --query-file f] [--out build/uc1_uc2_map.json]`
-  maps a ROUPAF address to RIUPAF (function start, offset in an equal-length pair, data by votes, a span between two
-  neighbours that moved by the same delta, or a code pointer formed by paired functions). `tools/port-uc1-rows.mjs
-  [--write]` appends evidence rows to `projects/opuc2/sdk_names.tsv` / `rebind_overrides.tsv`;
-  `tools/port-uc1-literals.mjs [--write] <files>` rewrites literals. The literal tool must run on pristine UC1 text only:
-  MKWii addresses (inside `/*mkw:*/` markers and upstream comments) overlap the ROUPAF range.
-- The RIUPAF small-data layout moved against r13 (r13 +0xD4C0 from UC1, sbss globals +0xD4D8..+0xD500), so an
-  "r13 - off" constant from UC1 is wrong on UC2: map each global on its own.
-- UC1 save takeover: at the title UC2 calls ISFS GetAttr on `/title/00010000/524f5550/data/share/system.bin` (UC1's
-  title, -106 without one). `FUN_80254254` ("TakeOverFile_Read", rvl_nand.cpp) reads that file and
-  `share/user%02d.bin` and checks each against a trailing 4-byte checksum (mod 0x887F). A UC1 save in the NAND root will
-  exercise this path; untested.
+- Ported "r13 - off" constants are wrong on RIUPAF: its sbss globals sit at their own r13 offsets, so map each global
+  on its own.
 - `OPUC_TRACE_NAND` printed CreateDir / CreateFile paths with stale text in front (`/title/title/...`): those ISFS ioctls
   (3, 5, 9) carry the path at +6 and the SDK leaves owner/group at +0 unset. Fixed in `nand_isfs.cpp` (offset by command).
 - NAND `/tmp` (2026-12-01): IOS empties and recreates `/tmp` at boot; the runtime now does the same when it first resolves
@@ -492,7 +478,7 @@ leads for UC2, not facts, until rechecked in Ghidra project `opuc2`.
   stage-1 rows (profile mask 6) show "not this profile" at profile 0, and he stays in stage 1. Not checked: CPU crew
   planners (none ran on Fst), frame identity with the view off (the wrappers only pass through then).
 - `runtime/src/hle/opuc/` holds OPUC-native HLE (`vi_opuc.cpp`: VIGetScanMode; `milestones.cpp`); the rebind tool skips it.
-- Offline runtime (2026-11-22): OPUC1 has no online features, so the inherited network HLE (sockets, SSL, DNS workers,
+- Offline runtime (2026-11-22): OPUC has no online features, so the inherited network HLE (sockets, SSL, DNS workers,
   IP top, NCD, deferred network IOS waits), Mbed TLS, the CA bundle, the WiiConnect24 NAND seed tree, the `[network]`
   config section and the translator's Mario Kart online-mod (Retro WFC) support are gone. A traced run from boot to
   adventure state 3 showed the game opening only `/dev/net/kd/request` (ioctl 0x01, NWC24 scheduler suspend) and
@@ -559,7 +545,7 @@ leads for UC2, not facts, until rechecked in Ghidra project `opuc2`.
 
 - Basis: WiiCompiled (translator and runtime, GPL-3.0, with its aurora fork, MIT). See `docs/reference-study.md`.
   That name appears only where the basis is credited: README.md (Credits), docs/reference-study.md, the UPSTREAM.txt
-  files, translator/README.md, launcher/README.md (Credits), projects/mkwii-reference/README.md and THIRD-PARTY-NOTICES.md. Nothing else names it. The official name is **One Piece: Unlimited Recompilation Episode 2** (2026-12-01; UC1 was Episode 1, 2026-11-22): window
+  files, translator/README.md, launcher/README.md (Credits), projects/mkwii-reference/README.md and THIRD-PARTY-NOTICES.md. Nothing else names it. The official name is **One Piece: Unlimited Recompilation Episode 2** (2026-12-01): window
   title, overlay startup / about screens, dialogs, log line, config header, CMake messages, READMEs. The user data folder
   (non-portable mode) is `One Piece Unlimited Recompilation Episode 2` (no colon: not allowed in Windows paths). Technical
   identifiers stay short: exe `opuc2-recomp.exe`, CMake target `opuc2_recomp`, internal id strings (`opuc2-recomp-*`,
@@ -571,7 +557,7 @@ leads for UC2, not facts, until rechecked in Ghidra project `opuc2`.
   icon until its icon cache refreshes.
   The two MKWii Retro Rewind translator tests that referenced the missing upstream Launcher project were removed.
 - OPUC is single-region: `MKW_GADDR` is the main.dol address itself, and `GuestRegion::kFacts` is `RIUPAF`
-  (maker `AF`, title id 00010000-52495550, `__ArenaLo` 0x806ADFC0; UC1 ROUPAF was 0x806A29C0).
+  (maker `AF`, title id 00010000-52495550, `__ArenaLo` 0x806ADFC0).
 - `OPUC_UNBOUND(...)` = upstream HLE with no OPUC counterpart: the translated SDK code runs instead.
   `OPUC_TODO(...)` = upstream address use with no counterpart: evaluates to poison `0xF0xxxxxx`; the first access
   faults with `[opuc] FATAL ... unported MKWii 0x80xxxxxx`. It cannot fault at evaluation because many sites are

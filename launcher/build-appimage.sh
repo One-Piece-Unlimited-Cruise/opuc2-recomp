@@ -347,7 +347,7 @@ if [[ -z "$appimagetool" ]]; then
 fi
 
 # appimagetool would download the type2 runtime itself, once and without retrying; a single failed
-# GitHub download (seen as "server returned status code 618" on the Unlimited Cruise 1 recomp 0.9.10 aarch64 release job)
+# GitHub download (seen as "server returned status code 618" on an earlier aarch64 release job)
 # then fails the release. Fetch it here with retries and hand it over with --runtime-file.
 echo "Resolving the AppImage runtime..."
 runtime_file="$workspace/launcher/artifacts/appimage-runtime-$appimagetool_arch"

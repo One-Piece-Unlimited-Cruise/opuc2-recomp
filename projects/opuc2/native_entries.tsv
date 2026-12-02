@@ -6,7 +6,7 @@
 #        The translator emits it as its own function (func_<addr>).
 # 2026-12-02: the EnemyObj::Cond* thunk rows (801BBBA0..801BBE34) were removed. build-function-map.mjs now takes a code-constant
 #        target after a tail-call `b` that leaves its owner as a start, so those thunks are MAP.txt starts and need no row here.
-# Rows added 2026-12-01 with the port of runtime/src/hle/opuc to RIUPAF (tools/uc1-uc2-match.mjs; thunks read from the RIUPAF DOL).
+# Rows added 2026-12-01 with the port of runtime/src/hle/opuc to RIUPAF (masked-bytes function matching; thunks read from the RIUPAF DOL).
 80003FA0	slot	Dev list vtable DoDecision (runtime/src/hle/opuc/dev_menu.cpp kDevPageDecision); RIUPAF text0 starts at 80004000, nothing is mapped below it
 80003FB0	slot	Dev list vtable OnReactivate (dev_menu.cpp kDevPageOnReactivate)
 80003FC0	slot	Dev list vtable +0x50 RefreshRows (dev_menu.cpp kDevPageRefreshRows)

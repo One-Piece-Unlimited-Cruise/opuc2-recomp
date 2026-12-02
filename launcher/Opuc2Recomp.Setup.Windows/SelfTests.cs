@@ -90,7 +90,7 @@ internal static class SelfTests
             throw new Exception("RIUPAF did not select its own release.");
 
         // Other regions of the game and unrelated discs are refused with a message naming the supported release.
-        foreach (var unsupported in new[] { "ROUEAF", "ROUJAF", "ROUPAG", "RSBE01", "RSPP01" })
+        foreach (var unsupported in new[] { "RIUEAF", "RIUJAF", "RIUPAG", "RSBE01", "RSPP01" })
         {
             try
             {
@@ -181,7 +181,7 @@ internal static class SelfTests
 
             Reject("A modified main.dol", new GameRelease { GameId = ProductNames.GameId, DolSha256 = TestDolSha256 });
             Reject("A disc header of another region",
-                new GameRelease { GameId = "ROUEAF", DolSha256 = release.DolSha256 });
+                new GameRelease { GameId = "RIUEAF", DolSha256 = release.DolSha256 });
             File.Delete(Path.Combine(data, ProductIcon.TplRelativePath));
             Reject("An extraction without the save banner", release);
             WriteFakeExtractedDisc(data);

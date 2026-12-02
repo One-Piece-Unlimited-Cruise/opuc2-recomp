@@ -5,7 +5,7 @@
 
 // VIGetScanMode (80292984): reads VI register 0xCC00206C. The runtime presents progressive frames, but the game's
 // render mode decides field handling; report VI_INTERLACE (0) like a PAL console on composite until a game path
-// needs otherwise (Dolphin default for Unlimited Cruise 1, ROUPAF, is interlaced 50 Hz; not yet checked for RIUPAF). ^[OPUC-VI-01]
+// needs otherwise (not yet checked against Dolphin for RIUPAF). ^[OPUC-VI-01]
 extern "C" uint32_t VIGetScanMode_OPUC() {
     return 0u; // VI_INTERLACE
 }

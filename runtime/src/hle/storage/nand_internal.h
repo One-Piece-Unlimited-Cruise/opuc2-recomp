@@ -41,7 +41,7 @@
 
 // Mario Kart Wii Title ID
 namespace {
-constexpr uint32_t kNandTitleIdHi = 0x00010000;  // OPUC: disc title 00010000-524F5550 (TMD/ticket); MKWii was 00010004
+constexpr uint32_t kNandTitleIdHi = 0x00010000;  // OPUC: disc title 00010000-52495550 (TMD/ticket); MKWii was 00010004
 inline uint32_t NandTitleIdLo() { return ::GuestRegion::CurrentFacts().gameCode; }
 } // anonymous namespace
 

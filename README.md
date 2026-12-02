@@ -24,10 +24,10 @@ There is no emulator in the loop, no interpreter, no JIT and no PowerPC code at 
 ## What it does
 
 > [!WARNING]
-> Early porting stage (0.9.0). This repository started from the Unlimited Cruise 1 recomp (One Piece: Unlimited
-> Recompilation Episode 1, 0.9.10) and is being moved to Unlimited Cruise 2. No UC2 build has booted yet. The features
-> below are what the shared runtime and launcher provide and what the UC1 build reached; each one has to be confirmed
-> again on `RIUPAF`. [STATUS.md](STATUS.md) has the milestone table, the current blocker and the next steps.
+> Early porting stage (0.9.0). This project was migrated from the Unlimited Cruise 1 recompilation (One Piece:
+> Unlimited Recompilation Episode 1, 0.9.10), which serves as its basis. The game boots, creates a save and starts a
+> new game up to the first field. The features below are what the runtime and launcher provide; each one still has to
+> be confirmed on `RIUPAF`. [STATUS.md](STATUS.md) has the milestone table, the current blocker and the next steps.
 
 **Translates `main.dol` ahead of time.** The game's PowerPC code becomes C++, and the build runs the game's own startup
 (OSInit, IOS, SYSCONF, DVD) natively.
@@ -36,7 +36,7 @@ There is no emulator in the loop, no interpreter, no JIT and no PowerPC code at 
 and user files).
 
 **Keyboard, mouse and gamepad.** A virtual Wii Remote + Nunchuk is driven from the keyboard and mouse, or from the first
-SDL gamepad. The layouts are fixed. The bindings below are the UC1 control scheme:
+SDL gamepad. The layouts are fixed:
 
 | Action | Keys |
 |---|---|

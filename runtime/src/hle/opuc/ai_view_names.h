@@ -1,6 +1,6 @@
 // Names for the Enemy AI view. The game stores no AI names: the mob state names are the vault's (entities/enemies.md
 // sec. 16 state table), the planner behaviour names the vault's mov table (entities/mov.md, ai-overview.md), the cond
-// kinds / ops / actions the Character editor's enums (UI.Opus1.CharacterAi, BossAiAdvCond*).
+// kinds / ops / actions the Character editor's enums (CharacterAi, BossAiAdvCond*).
 #pragma once
 
 #include <cstdint>
