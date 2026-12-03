@@ -905,9 +905,12 @@ extern "C" int32_t DVDReadPrio_8015E834(uint32_t fileInfoPtr, uint32_t bufferPtr
     }
     const uint32_t uOffset = static_cast<uint32_t>(requestedOffset);
 
-    if (uLength > entry.size - uOffset) {
-        uLength = entry.size - uOffset;
-    }
+    // The drive transfers the whole request: DVDRead lengths are rounded up to 32 bytes, so the tail
+    // of a read that ends past EOF gets whatever follows the file on the disc. Dolphin's
+    // DirectoryBlob (an extracted tree, like ours) zero-fills that gap, and the game depends on it:
+    // memcard/data_comment_ep2.*.bin (38 bytes, read as 0x40) puts the save-banner subtitle at its
+    // EOF offset 0x26. Leaving the tail unwritten put stale heap bytes into banner.bin's subtitle.
+    const uint32_t fileBytes = std::min(uLength, entry.size - uOffset);
 
     if (uLength != 0 && !Memory::Contains(bufferPtr, uLength)) {
         return DvdReadFatal(fileInfoPtr, HostPathText(entry.hostPath), offset, uLength,
@@ -916,13 +919,14 @@ extern "C" int32_t DVDReadPrio_8015E834(uint32_t fileInfoPtr, uint32_t bufferPtr
 
     std::vector<uint8_t> tempBuf;
     DvdReadContract::HostReadFailure failure;
-    if (!DvdReadContract::ReadExact(entry.hostPath, uOffset, uLength, tempBuf, failure)) {
-        return DvdReadFatal(fileInfoPtr, HostPathText(entry.hostPath), offset, uLength,
+    if (!DvdReadContract::ReadExact(entry.hostPath, uOffset, fileBytes, tempBuf, failure)) {
+        return DvdReadFatal(fileInfoPtr, HostPathText(entry.hostPath), offset, fileBytes,
                             DvdReadContract::Describe(failure));
     }
+    tempBuf.resize(uLength, 0);
 
     CopyToGuestAsDma(bufferPtr, tempBuf.data(), uLength);
-    OpucTraceDvdRead(entry.dvdPath.c_str(), uOffset, uLength);
+    OpucTraceDvdRead(entry.dvdPath.c_str(), uOffset, fileBytes);
 
     Memory::Write32(fileInfoPtr + DVD_CB_OFFSET_TRANSFERRED, uLength);
     Memory::Write32(fileInfoPtr + DVD_CB_OFFSET_STATE, DVD_STATE_END);
