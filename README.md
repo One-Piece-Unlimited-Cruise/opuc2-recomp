@@ -33,7 +33,11 @@ There is no emulator in the loop, no interpreter, no JIT and no PowerPC code at 
 (OSInit, IOS, SYSCONF, DVD) natively.
 
 **Saves to a host folder.** The NAND is a directory on disk. On first boot the game creates a new save (banner, system
-and user files).
+and user files). An installed game keeps it in the NAND both One Piece: Unlimited Recompilation episodes share
+(`%LOCALAPPDATA%\One Piece Unlimited Recompilation\NAND`; `~/.local/share/...` on Linux, `~/Library/Application
+Support/...` on macOS), as both games would share one Wii: Episode 2 finds the Episode 1 save there to carry it over.
+Config.toml, logs and cache stay in the episode's own folder. A NAND of an older version (in the episode's folder) is
+moved into the shared one at the first start and kept as `NAND.migrated`.
 
 **Keyboard, mouse and gamepad.** A virtual Wii Remote + Nunchuk is driven from the keyboard and mouse, or from the first
 SDL gamepad. The layouts are fixed:
