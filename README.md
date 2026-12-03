@@ -24,7 +24,7 @@ There is no emulator in the loop, no interpreter, no JIT and no PowerPC code at 
 ## What it does
 
 > [!WARNING]
-> Early porting stage (0.9.1). This project was migrated from the Unlimited Cruise 1 recompilation (One Piece:
+> Early porting stage (0.9.2). This project was migrated from the Unlimited Cruise 1 recompilation (One Piece:
 > Unlimited Recompilation Episode 1, 0.9.10), which serves as its basis. The game boots, creates a save and starts a
 > new game up to the first field. The features below are what the runtime and launcher provide; each one still has to
 > be confirmed on `RIUPAF`. [STATUS.md](STATUS.md) has the milestone table, the current blocker and the next steps.
