@@ -128,6 +128,20 @@ OPUC_INPUT_SCRIPT="S1@2:A,S1@5:A,S1@8:A,S1@11:A,S1@14:A,S1@17:A,S1@20:A,S1@23:A,
 
 ## Known facts and decisions
 
+- Cheats > General > No Knockdown (2026-12-03, `dev_pages.cpp`, also in the UC1 recomp): an attack that would knock
+  the leader down staggers them instead, so the get-up no longer re-rolls the Break Rush list. `PlayObjParam::ApplyHitWork`
+  8012fe28 is wrapped (leader only, non-lethal hit with a knockdown kind: knockback v = (0, 0, -4), flag 0x8000000
+  cleared, as the game treats a heavy defender) and `PlayObjDamage::EnterFromHitWork` 8012911c rewrites the kind
+  inside that call or the pre-reaction re-entry: 1 on the ground, 0x0B (no reaction) in the air. Lethal hits,
+  `CharaForceDown`, the grab release and the KO fallback keep their reaction. Vault: entities/damage-reactions.
+  `OPUC_TRACE_KNOCKDOWN=1` logs hits, rewrites, damage-state changes and leader `RollSequence` 8002f0cc calls;
+  `OPUC_TEST_KNOCKDOWN=<frames>[,<period>]` queues a launch hit (kind 4, v (0, 15, -5), no damage) in the leader's
+  hit work; `OPUC_TEST_INFINITE=noknockdown` switches it on at start. Checked in `cn2` from the new game
+  (`build/logs/kd_*_run.log`): off, 14 of 14 test launches ran 3 -> 8/9/10/0xD -> 0xC -> 0xB with a re-roll each; on,
+  9 of 9 became kind 1 / state 0 with no launch state, no get-up and no re-roll; with jumps, 6 airborne launches became
+  0x0B (no reaction); every launch state while on came after an enemy hit took HP to 0 (KO left alone). The pause menu
+  shows the row (General, 5 rows), A switches it ON, and the next 10 test launches staggered (6 before it knocked down).
+
 - RIUPAF check bubbles icon_merry 0xA00497 "(A) Merry" and icon_shark 0xA00498 "(A) Shark" (new in UC2's
   PlayDispContent.aar) carry an A button like icon_base "(A) Sunny", so they now get PC button art too (2026-12-03).
   `tools/pcart_gen/serve.mjs` takes `PCART_APPS` (the Play tab exists only in the UC1 workspace,
