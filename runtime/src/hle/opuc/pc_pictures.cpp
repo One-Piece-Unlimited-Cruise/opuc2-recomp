@@ -7,15 +7,17 @@
 //    stretches, mirrors, clears: geometry only) and a layer with only the keyglyph.js glyphs (pc_art.inc). Here the
 //    operations are replayed on the user's disc picture and the glyph layer is laid over it. A picture whose size
 //    differs from the one recorded (another language's pack) keeps the game's art. 48 are ALIGs and get a new
-//    texture; the check bubbles 0xA00490 / 93 / 94 / 95 and the title's "PRESS (A)" 0xA10040 are single-frame ALTX
-//    atlases, so the atlas texture the game built keeps its frame table and gets the new image through SetImage.
+//    texture; the check bubbles 0xA00490 / 93 / 94 / 95 / 97 / 98 and the title's "PRESS (A)" 0xA10040 are single-frame
+//    ALTX atlases, so the atlas texture the game built keeps its frame table and gets the new image through SetImage.
+//    Added 2026-12-03: RIUPAF's icon_merry 0xA00497 "(A) Merry" and icon_shark 0xA00498 "(A) Shark" (recipes added by
+//    tools/pcart_gen/serve.mjs UC2_SPECS; icon_exit 0xA00499 and fishing / jump / trap carry no button).
 //    Added 2026-11-28: the title's PRESS (A) 0xA10040 and the record book's C 0xA1000E (Title/TitleTop.aar,
 //    TitleMenu.aar), the Gaburi / Franky mission window's "(A) Activated!!" / "(A) Can't Use" bars 0xA000C0-C2.
 //  - The tutorial texts that name a button twice or by a press the PC key does differently (pcart.js TEXT,
 //    WinComText rows 2 and 4) are reworded while the tutorial window copies its row (LayoutText, wstr::Copy).
 //
 // PC PlayGuide pictures (ported from the Play tab's play/ui/pcguide.js; not in the game). The fishing pictures
-// 0xA00499-0xA0049C and the tool pictures 0xA00498 / 0xA0049D / 0xA0049E (PlayDispContent.aar) show Wii Remote
+// 0xA0049B-0xA0049E and the tool pictures 0xA0049A / 0xA0049F / 0xA004A0 (RIUPAF PlayDispContent.aar) show Wii Remote
 // buttons and motions; with [game] fishing_pc_guide on they are rebuilt with keyboard / mouse glyphs
 // (fishing_guide_image.h) when the game first loads them.
 //
@@ -66,7 +68,12 @@ bool GuestPtr(uint32_t p) { return (p >= 0x80000000u && p < 0x81800000u) || (p >
 uint32_t VFunc0(uint32_t obj, uint32_t off) { return Memory::Read32(Memory::Read32(obj) + off); }
 uint32_t VFunc(uint32_t obj, uint32_t off) { return Memory::Read32(Memory::Read32(obj + 4) + off); }
 
-bool IsGuide(uint32_t id) { return id >= 0xA00498 && id <= 0xA0049E; }
+// RIUPAF PlayDispContent.aar: guide_ami_turuhasi 0xA0049A, guide_turi001-004 0xA0049B-0xA0049E, guide_soujiki
+// 0xA0049F, guide_trap 0xA004A0 (AquaDesignerPlayGuide::Open 8019fccc: SetTextureById(PICT, 0xA0049A + i)). UC1 had
+// them at 0xA00498-0xA0049E; UC2 put the icon_merry / icon_shark atlases in front (0xA00497 / 0xA00498, icon_exit
+// now 0xA00499), so the UC1 range would rebuild two field icons and miss soujiki / trap.
+constexpr uint32_t kGuideFirst = 0xA0049A, kGuideLast = 0xA004A0;
+bool IsGuide(uint32_t id) { return id >= kGuideFirst && id <= kGuideLast; }
 // A transparent 8 x 8 picture for the assist HUD (fishing_pc.cpp: the gauges' HP / SP plate); no file has this id.
 constexpr uint32_t kBlankTex = 0xA0FFF0;
 
@@ -320,7 +327,7 @@ extern "C" void OpucFishing_TextureLoadById(CpuContext* ctx) {
     if (const PcArtPic* art = RuntimeConfigFile::PcButtonArt(true) ? FindArt(id) : nullptr) {
         const CpuContext c = *ctx;
         // The ALTX atlases (the check bubbles, the title's "PRESS (A)" font_Abutton@1): the game's texture, a new image.
-        if ((id >= 0xA00490 && id <= 0xA00495) || id == 0xA10040) {
+        if ((id >= 0xA00490 && id <= 0xA00498) || id == 0xA10040) {
             GuestFunctions::NextTranslation(kLoadById)(ctx);
             try { PatchAtlas(c, ctx->gpr[3], *art); } catch (...) {}
             return;

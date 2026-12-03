@@ -29,11 +29,11 @@
 //   SetupHelpPrompts 801728ac no C Arrange / - Discard prompts.
 //   SelectGetItem 80174ac4    A: the pause Items page's count window instead (TryBeginDrop 80172e58, with the
 //                             game's all_item_drop debug flag through DebugFlag::IsEnabled 80103DE4), turned into
-//                             "Add how many?" 1-99 by NumSelect::Construct 801ee874; the rods 4 / 5 / 6 skip it.
+//                             "Add how many?" 1-99 by NumSelect::Construct 801ee874; the rods 8 / 9 / 10 skip it.
 //   NumSelect::Update 801ef5b0 A skips the "Are you sure?" step (NumSelect::OnConfirmChoice 801f02d0).
 //   count callback            OnDropCountChosen(0, list) (unlock), then the grant is queued.
 //   OnPauseMenuClosed 80040d08 the queued grants run: CharaManager::GrantItemById(cm, id, n, 1, 1), the ground-
-//                             pickup grant (INFORMATION line, item-get scripts, picture book); the rod = item 6 at
+//                             pickup grant (INFORMATION line, item-get scripts, picture book); the rod = item 10 at
 //                             rod row 32 / line row 30.
 //   ItemBagSet::IsSeenInMenu 800f69d0 / MarkSeenInMenu 800f69f0: while the Dev page is open, no New! badges and
 //                             browsing does not mark items seen.
@@ -60,9 +60,19 @@ namespace {
 using OpucGuest::Call;
 
 // --- guest addresses (RIUPAF main.dol, ported by masked-bytes function matching on 2026-12-01) ---------------------
-// CreateMenuData 8015b4b4 (+27 instructions), CreateItemList 801719a4 (+59) and MenuItem::Construct 801700f4 (+4)
-// changed against the code this menu was written for: the pause top buttons and kinds below are unchecked on RIUPAF.
-// The menu stays off on UC2 unless OPUC_DEV_MENU=1.
+// Checked against RIUPAF on 2026-12-03 (aligned compare with the UC1 code this menu was written for; vault
+// entities/menus.md "Pause menu on RIUPAF"). Of the three functions that changed:
+//   CreateMenuData 8015b4b4   +27: also finds the layout's PICT node, stores its handle at +0x3C and disables it
+//                             (PauseTop::UpdateCoroutine 8015b22c enables / disables it with the pane on open /
+//                             close). The seven buttons (+0x48..+0x60), kind +0x140, CreateContent's 0..7 switch,
+//                             TopDoDecision 8015bc80 and OnReactivate 8015be20 are unchanged.
+//   MenuItem::Construct 801700f4 +4: a float at +0x80 is inserted, so +0x80 / +0x84 / +0x8C move to +0x84 / +0x88 /
+//                             +0x90 and the object is 0x94 bytes (CreateContent 8015af0c allocates 0x94; UC1 0x90).
+//                             The list array +0x4C and its count +0x78 stay.
+//   CreateItemList 801719a4   +59: the grid position code moved and sets the +0x80 float per layout; the
+//                             arguments (self, layout, bag) and the +0x4C[+0x78] list store are unchanged.
+// Every other function this file calls or wraps matches UC1 apart from global addresses; the Stele vtable
+// (805ac73c, 0x5C bytes) holds the twins of UC1's slots.
 constexpr uint32_t kCreateMenuData = 0x8015B4B4;
 constexpr uint32_t kCreateContent = 0x8015AE50;
 constexpr uint32_t kPauseTopOnReactivate = 0x8015BE20;
@@ -78,7 +88,8 @@ constexpr uint32_t kSePlayId = 0x801AF404;
 constexpr uint32_t kAlloc = 0x80363FF8;            // (size, file, func, line), global heap
 constexpr uint32_t kAllocFile = 0x8051D076;        // "AquaDesignerPauseMenu.cpp"
 constexpr uint32_t kAllocFunc = 0x805AA9C8;        // "CreateContent"
-constexpr uint32_t kMenuItemConstruct = 0x801700F4; // (obj 0x90, mode, cursorOwner, prio)
+constexpr uint32_t kMenuItemConstruct = 0x801700F4; // (obj kMenuItemSize, mode, cursorOwner, prio)
+constexpr uint32_t kMenuItemSize = 0x94;            // AquaDesignerMenuItem (UC1: 0x90)
 constexpr uint32_t kCreateItemList = 0x801719A4;
 constexpr uint32_t kSetupHelpPrompts = 0x801728AC;
 constexpr uint32_t kSelectGetItem = 0x80174AC4;
@@ -100,8 +111,8 @@ constexpr uint32_t kOnPauseMenuClosed = 0x80040D08; // CharaManager::OnPauseMenu
 constexpr uint32_t kIsSeenInMenu = 0x800F69D0;
 constexpr uint32_t kMarkSeenInMenu = 0x800F69F0;
 
-constexpr uint32_t kCharaManagerPtr = 0x8069766C;  // r13-0x5D14
-constexpr uint32_t kMenuShellPtr = 0x80697A78;     // r13-0x590C: shell, contents +0x14[4], count +0x24
+constexpr uint32_t kCharaManagerPtr = 0x8069766C;  // r13-0x5CF4
+constexpr uint32_t kMenuShellPtr = 0x80697A78;     // r13-0x58E8: shell, contents +0x14[4], count +0x24
 constexpr uint32_t kItemSrcBasePtr = 0x805F6630;   // ItemDataManage +8: item_src rows, 0x224 each, name at +0
 constexpr uint32_t kItemSrcRowSize = 0x224;
 constexpr uint32_t kPadNodeEnabled = 0x8068B240;   // u32 count; the pad node is **0x8068B23C (NumSelect::Update)
@@ -139,15 +150,18 @@ constexpr uint32_t kPushContent = 0x8018212C;        // MenuShell::PushContent(s
 constexpr uint32_t kScreenPushCurrent = 0x803C2D44;
 constexpr uint32_t kScreenSetCurrentScene = 0x803C2E04;
 constexpr uint32_t kScreenPopCurrent = 0x803C2D74;
-constexpr uint32_t kSceneStackIndex = 0x80696CB8;    // r13-0x66C0
+constexpr uint32_t kSceneStackIndex = 0x80696CB8;    // r13-0x66A8
 constexpr uint32_t kSceneStack = 0x8068C278;
-constexpr uint32_t kCurrentScene = 0x806987D0;       // r13-0x4BD0
+constexpr uint32_t kCurrentScene = 0x806987D0;       // r13-0x4B90
 // Natives at code-free guest addresses, called by the game through the Dev list's vtable.
 constexpr uint32_t kDevPageDecision = 0x80003FA0;
 constexpr uint32_t kDevPageOnReactivate = 0x80003FB0;
 constexpr uint32_t kDevPageRefreshRows = 0x80003FC0;
 constexpr uint32_t kDevPageShowDetail = 0x80003FD0;
-constexpr uint32_t kSeOpen = 0x20000E5C;
+// Menu SE ids differ on RIUPAF (UC1 0x20000E5C open, 0x20000E5D scroll, 0x20000E5F back, 0x20001560 buzz,
+// 0x20001566 add, 0x2000156B move); each RIUPAF id below is the one the twin of every UC1 menu function that plays the
+// UC1 id plays at the same instruction (3 to 31 sites each, no disagreement).
+constexpr uint32_t kSeOpen = 0x20000F1E;
 constexpr uint32_t kPanelBaseLayout = 0xA002D7;      // SlateList.aar PanelBase: the list scroll bar and EXPL
 constexpr uint32_t kCreateRootContainer = 0x8037D8AC; // ALNode::CreateRootContainer() -> handle
 constexpr uint32_t kPagerConstruct = 0x80183718;     // MenuListPager::Construct(pager 0x30)
@@ -169,8 +183,12 @@ constexpr uint32_t kTxtm = 0x4D545854;  // "TXTM"
 constexpr float kRowPitch = 26.0f;
 
 constexpr uint32_t kCols = 9, kRows = 5, kCells = kCols * kRows;
-constexpr uint32_t kRodItem = 6, kRodMaxRow = 32, kLineMaxRow = 30;  // Play tab state.js ROD
-constexpr uint32_t kSeMove = 0x2000156B, kSeAdd = 0x20001566, kSeBack = 0x20000E5F, kSeBuzz = 0x20001560;
+// The Fishing Rod: item 10 on RIUPAF (UC1: 6). item_src row 10; CharaFishing BeginOrEnd 800363e8 tests the held id
+// against 10 (UC1 80035c48: 6); the ItemUse id table 8050f68c lists the rods as 10 / 9 / 8. rod_prm.bin keeps 33 rows
+// and ItemText::ExpandFishTags 800f9a24 keeps the 32 / 30 caps.
+constexpr uint32_t kRodItem = 10, kRodMaxRow = 32, kLineMaxRow = 30;  // Play tab state.js ROD
+constexpr uint32_t kFirstRodItem = 8, kLastRodItem = 10;  // Sea King / Whopper / Fishing Rod (UC1: 4 / 5 / 6)
+constexpr uint32_t kSeMove = 0x200016F8, kSeAdd = 0x200016F3, kSeBack = 0x20000F21, kSeBuzz = 0x200016ED;
 
 // --- state ------------------------------------------------------------------------------------------------------
 // The fake bag, its slots and the number-window text live in low memory the game and the runtime leave unused
@@ -203,7 +221,7 @@ uint32_t TextBuf() { return g_mem + 0x300; }  // 0x200 bytes
 
 bool Enabled() {
     if (const char* env = std::getenv("OPUC_DEV_MENU")) return env[0] != '0';  // overrides [game] dev_menu
-    return false;  // UC2: unchecked against the RIUPAF pause menu (see the address note above); [game] dev_menu is ignored
+    return RuntimeConfigFile::DevMenuEnabled(true);
 }
 
 uint32_t VCall(const CpuContext& c, uint32_t obj, uint32_t slot, std::initializer_list<uint32_t> more = {}) {
@@ -264,6 +282,8 @@ void BuildValidList() {
     g_valid.clear();
     if (!Memory::Read32(kItemSrcBasePtr)) return;
     for (uint32_t id = 1; id < 250; ++id) {
+        // item_src rows are ids 0..n-1 in order (RIUPAF: 240 rows, UC1: 250); stop at the first row past the table.
+        if (Memory::Read32(ItemRow(id) + 0x40) != id) break;
         const std::u16string name = ItemName(id);
         if (name.empty()) continue;
         const bool cjk = std::any_of(name.begin(), name.end(), [](char16_t ch) {
@@ -504,7 +524,7 @@ uint32_t CreateItemsPage(const CpuContext& c) {
     if (g_valid.empty()) BuildValidList();
     g_top = 0;
     FillBag(c);
-    const uint32_t obj = Alloc(c, 0x90);
+    const uint32_t obj = Alloc(c, kMenuItemSize);
     g_devItem = obj;  // before Construct: its build may call CreateItemList right away
     g_devList = 0;
     const uint32_t content = obj ? Call(c, kMenuItemConstruct, {obj, 3, 0, 0x5C}) : 0;
@@ -589,7 +609,7 @@ void RefreshList(const CpuContext& c, uint32_t focusHandle) {
     if (focusHandle) Call(c, kRefireFocusCallback, {g_devList, focusHandle});
 }
 
-// The one rod item 6 at its maximum upgrade (Play tab fishing.js giveRod): a held rod (bag or pallet) is upgraded
+// The one rod item 10 at its maximum upgrade (Play tab fishing.js giveRod): a held rod (bag or pallet) is upgraded
 // in place, otherwise one is granted.
 void GiveMaxRod(const CpuContext& c) {
     for (uint32_t name : {kNameItemBag, kNameItemEquip}) {
@@ -678,7 +698,7 @@ REGISTER_NATIVE_WRAPPER_AS(0x80182884, OpucDev_PushTableRow, "OpucDev_PushTableR
 // states are those of the WidgetOpenMotion property (ALWidgetOpenMotionProp::SetValue 80419bb0).
 // The value column's text node, made as AquaDesignerListBase::CreateCellParts 80186764 makes its count text, inside the
 // list's screen (the caller pushes it: a draw state joins the draw list of the screen current when it is built,
-// r13-0x4BD0, and built outside it drew in another pass, behind the pane). ALText::Create 803d053c(0) (the factory
+// r13-0x4B90, and built outside it drew in another pass, behind the pane). ALText::Create 803d053c(0) (the factory
 // ALText::CreateImpFunc 803fca48, 0x90 bytes, starts disabled), the menu's default text style, a draw key one step
 // nearer than the row's NAME (SetDrawKey 8034edf0 keeps key >> 4 as a u16 at draw state +2; ALDrawList::Insert
 // 803b7720 draws high keys first), AddChild to the layout root and SetParent under NAME, the position written into
@@ -1090,7 +1110,7 @@ extern "C" void OpucDev_SelectGetItem(CpuContext* ctx) {
     }
     const CpuContext c = *ctx;
     const uint32_t id = FocusedId(c, self);
-    if (id >= 4 && id <= 6) {
+    if (id >= kFirstRodItem && id <= kLastRodItem) {
         g_pending.push_back({kRodGrant, 1});
         PlaySe(c, kSeAdd);
         RT_LOG(RT_TAG_HLE) << "[opuc] dev menu: fishing rod at max level (when the pause closes)" << std::endl;
@@ -1193,7 +1213,7 @@ extern "C" void OpucDev_RowScroll(CpuContext* ctx) {
     if (!up && !down) return;
     if ((up && g_top > 0) || (down && g_top < MaxTop())) {
         // One row, through the game's pager when the bar exists (MenuListPager::ScrollUp / ScrollDown: top, thumb,
-        // arrow nudge and the scroll SE 0x20000E5D, as the text lists scroll).
+        // arrow nudge and the scroll SE 0x20000F1F, as the text lists scroll).
         if (g_pagerLive) {
             Call(c, up ? kPagerScrollUp : kPagerScrollDown, {kDevPager, 1});
             g_top = Memory::Read32(kDevPager);  // MenuListPager +0 top

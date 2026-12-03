@@ -95,10 +95,8 @@ OPUC_INPUT_SCRIPT="S1@2:A,S1@5:A,S1@8:A,S1@11:A,S1@14:A,S1@17:A,S1@20:A,S1@23:A,
 1. M7/M9: from the new game in `cn2`, play past the tutorial tips (event scripts 25100, 26000), save in game, reload.
    Each new stop names the missing start or MKWii address.
 2. `node tools/check-bindings.mjs` passes 406/406, but the ported `runtime/src/hle/opuc/` modules beyond boot (AI view,
-   fishing, PC pictures, tool swings, mouse camera) are unchecked on RIUPAF. The dev menu is off on UC2 (`OPUC_DEV_MENU=1`
-   turns it on): CreateMenuData 8015b4b4 (+27 instructions), CreateItemList 801719a4 (+59) and MenuItem::Construct
-   801700f4 (+4) changed against the code the menu was written for, so its pause-top layout assumptions need a
-   RIUPAF check first.
+   fishing, PC pictures, tool swings, mouse camera) are unchecked in game on RIUPAF. The Cheats / Debug pause entries
+   are checked (Known facts, 2026-12-03).
 3. Low-memory disc byte: `system_bridge.cpp` seeds 0x80000004 = 0x41460100 (disc byte 1) while RIUPAF `boot.bin` has
    `41 46 00 00`; compare with Dolphin before changing it.
 4. M5/M8: compare the strap and title screens with Dolphin; check audio (title BGM stream opens).
@@ -129,6 +127,37 @@ OPUC_INPUT_SCRIPT="S1@2:A,S1@5:A,S1@8:A,S1@11:A,S1@14:A,S1@17:A,S1@20:A,S1@23:A,
    partition, publish its FST at 0x80000038, read files through `nod_partition_open_file`.
 
 ## Known facts and decisions
+
+- RIUPAF check bubbles icon_merry 0xA00497 "(A) Merry" and icon_shark 0xA00498 "(A) Shark" (new in UC2's
+  PlayDispContent.aar) carry an A button like icon_base "(A) Sunny", so they now get PC button art too (2026-12-03).
+  `tools/pcart_gen/serve.mjs` takes `PCART_APPS` (the Play tab exists only in the UC1 workspace,
+  `opuc1/programs/apps`) and adds RIUPAF-only recipes to `pcart.js` while serving it (`UC2_SPECS`: `circle`, interact,
+  `xmax` 40); `generate.html` lists the two ids. The regenerated `pc_art.inc` keeps the 53 old pictures byte for byte
+  and adds the two (max split diff 4; `build/logs/pcart_gen_bubbles_uc2.jpg`). `pc_pictures.cpp` sends 0xA00490-98
+  through the atlas path. Not seen in game yet: no Merry / Shark point is reachable from the new game's `cn2`.
+  Regenerate: `PCART_APPS=…/opuc1/programs/apps node tools/pcart_gen/serve.mjs`, then open http://localhost:8791/.
+
+- Cheats / Debug pause entries on RIUPAF (2026-12-03): on again (`[game] dev_menu`, default true; `OPUC_DEV_MENU=0`
+  turns them off). Aligned compare with the UC1 code they were written for: the pause top is unchanged apart from a
+  PICT node (CreateMenuData stores it at +0x3C, PauseTop::UpdateCoroutine shows it with the pane), and CreateItemList
+  keeps its arguments and list store. Two things broke: AquaDesignerMenuItem gained a float at +0x80 and is 0x94 bytes
+  (the Items page allocated 0x90: a 4-byte heap overrun), and the menu SE ids moved (open 0x20000F1E, scroll 0x20000F1F,
+  back 0x20000F21, buzz 0x200016ED, add 0x200016F3, move 0x200016F8). Both fixed in `dev_menu.cpp`. Checked in a
+  scripted run from the new game in `cn2` (`build/logs/dev_menu_uc2_*.png`, `dev_menu_uc2_run.log`): both buttons,
+  Cheats > General (4 rows), Items (238 items, 27-row scroll bar, "Add how many?", item 1 granted on close with its
+  item-get dialogue), the rod (granted on close as "Got Sea King Fishing Rod"), Debug > AI (11 rows), Back at each level,
+  no fault. The sounds are not checked by ear (M8). Vault: entities/menus "Pause menu on RIUPAF".
+
+- UC1 feature port audit (2026-12-03). Every guest address rewritten in `runtime/` was checked against both DOLs
+  (masked-bytes function match plus r13 / lis data-reference votes): all correct except one stale comment
+  (CmdEnemyStop, fixed). The hooked tool, camera, fishing, picture and sound functions match their UC1 twins
+  instruction for instruction apart from globals, the ProjProcess state ids are the same, and the hooks route the same
+  way in the generated shards. The breakage was in data the address port could not see: (1) PlayDispContent.aar moved
+  the PlayGuide pictures +2 (now 0xA0049A-0xA004A0; 0xA00498 / 99 are the new icon_shark / icon_exit atlases), fixed in
+  `pc_pictures.cpp` / `fishing_guide_image.h`; (2) the tool items are renumbered (nets 1-3, pickaxes 4 / 5, rods
+  8-10), so `HeldTool()` missed the pickaxe and the RMB-drag swing / mouse-camera split never engaged, fixed in
+  `wiimote_opuc.cpp`; (3) the Items cheat's max rod was item 6 (now 10) and its list read past the 240-row
+  item_src, fixed in `dev_menu.cpp`. Vault: entities/menus, entities/gathering. Still unchecked in game.
 
 - Tail-call thunk starts (2026-12-02). `build-function-map.mjs` source 6 (lis/addi code constants) used to keep a
   target only after `blr`/`bctr` or at a prologue. Prologue-less handlers laid out back to back each follow the previous

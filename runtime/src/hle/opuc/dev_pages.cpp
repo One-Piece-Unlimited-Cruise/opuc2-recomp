@@ -61,7 +61,7 @@ bool g_freeze = false, g_infiniteHp = false, g_infiniteSp = false, g_alwaysBreak
 // Leader: *(CharaManager (0x8069766C) + 0x88). PlayObj PO = **(chara + 0x20); status slot PS = **(*(PO + 0x3C) + 0x34);
 // PS +0x40 / +0x44 point at the HP / SP PlayStatus (+0 int* current, +4 int* max, +8 int* base max).
 constexpr uint32_t kCharaManagerPtr = 0x8069766C;
-constexpr uint32_t kEnemyManagerPtr = 0x806976C8;  // +0xE: EnemyStop (CmdEnemyStop 800bb924 writes only that byte)
+constexpr uint32_t kEnemyManagerPtr = 0x806976C8;  // +0xE: EnemyStop (CmdEnemyStop 800bcc2c writes only that byte)
 
 uint32_t Leader() {
     const uint32_t cm = Memory::Read32(kCharaManagerPtr);
@@ -292,7 +292,7 @@ extern "C" void OpucDev_BreakRushUpdate(CpuContext* ctx) {
     const uint32_t leader = OpucDev::Leader();
     if (OpucDev::g_alwaysBreakRush && OpucDev::GuestPtr(leader) && self == leader + 0x1630 && Memory::Read8(self + 6)) {
         const int32_t dur = static_cast<int32_t>(Memory::Read32(self + 0x6C));
-        const uint32_t base = Memory::Read32(0x80697670);  // CharaBaseData holder (r13 - 0x5D10)
+        const uint32_t base = Memory::Read32(0x80697670);  // CharaBaseData holder (r13 - 0x5CF0)
         const uint32_t data = OpucDev::GuestPtr(base) ? Memory::Read32(base + 0xC) : 0;
         const int32_t cooldown = OpucDev::GuestPtr(data) ? static_cast<int32_t>(Memory::Read32(data + 0xA8)) : 10000;
         if (dur > 0) {

@@ -597,8 +597,12 @@ struct Tool {
 bool ToolPtr(uint32_t p) { return (p >= 0x80000000u && p < 0x81800000u) || (p >= 0x90000000u && p < 0x94000000u); }
 
 // The held item id of the CharaObj that owns the last tool WiiMotion / CanEnter / Update call (CharaObj::GetHeldItemId
-// 8006c0dc: *(*(chara + 0x16C4) + 0x9C)): 1 pickaxe, 2 net, 3 broken net. A tool polls its CanEnter every field frame
-// while it is in the hand (and runs Update while it swings), so a stale owner means no tool.
+// 8006c0dc: *(*(chara + 0x16C4) + 0x9C)). RIUPAF item ids (item_src rows; the ItemUse sub-user id table 8050f68c,
+// three ids per sub-user: rods 10/9/8, CharaDigup 5/4, CharaCapture 3/2/1, vacuums 0xF0/7/6): 1 Enhanced Bug-Catcher
+// Net, 2 Bug-Catcher Net, 3 Broken Net, 4 Enhanced Pickaxe, 5 Pickaxe. UC1 had 1 Pickaxe, 2 / 3 nets, so the ported
+// 1..3 test dropped both pickaxes. A tool polls its CanEnter every field frame while it is in the hand (and runs
+// Update while it swings), so a stale owner means no tool.
+constexpr uint32_t kFirstToolItem = 1, kLastToolItem = 5;
 uint32_t HeldTool() {
     if (kb.frame - tool.seen.load() > 120) return 0;
     try {
@@ -607,7 +611,7 @@ uint32_t HeldTool() {
         const uint32_t use = Memory::Read32(ch + 0x16C4);
         if (!ToolPtr(use)) return 0;
         const uint32_t id = Memory::Read32(use + 0x9C);
-        return id >= 1 && id <= 3 ? id : 0;
+        return id >= kFirstToolItem && id <= kLastToolItem ? id : 0;
     } catch (...) {
         return 0;
     }

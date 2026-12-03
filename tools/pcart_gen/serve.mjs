@@ -13,7 +13,27 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const recomp = path.resolve(here, '..', '..');
-const apps = path.resolve(recomp, '..', 'apps');
+// The Play tab (programs/apps) exists only in the Unlimited Cruise 1 workspace: PCART_APPS points at it, e.g.
+// PCART_APPS=E:/reverse_engineering/one_piece_unlimited_cruise/opuc1/programs/apps.
+const apps = process.env.PCART_APPS ? path.resolve(process.env.PCART_APPS) : path.resolve(recomp, '..', 'apps');
+// RIUPAF pictures the Play tab (written for UC1) has no recipe for, added to pcart.js SPECS while it is served:
+// PlayDispContent.aar icon_merry 0xA00497 "(A) Merry" and icon_shark 0xA00498 "(A) Shark" are check bubbles like
+// icon_base "(A) Sunny" (their A circle spans columns 20-39). In UC1's pack those ids are icon_exit / a PlayGuide
+// picture, so the recipes cannot go into the Play tab itself.
+const UC2_SPECS = {
+    'PlayDispContent.aar': [
+        "    0xa00497: { kind: 'circle', keys: ['interact'], xmax: 40 }, // (A) Merry (RIUPAF)",
+        "    0xa00498: { kind: 'circle', keys: ['interact'], xmax: 40 }, // (A) Shark (RIUPAF)",
+    ],
+};
+function patchPcart(src) {
+    for (const [file, lines] of Object.entries(UC2_SPECS)) {
+        const anchor = `  '${file}': {\n`;
+        if (!src.includes(anchor)) throw new Error(`pcart.js: no SPECS block for ${file}`);
+        src = src.replace(anchor, anchor + lines.join('\n') + '\n');
+    }
+    return src;
+}
 const files = path.join(recomp, 'data', 'extract', 'DATA', 'files');
 const out = path.join(recomp, 'runtime', 'src', 'hle', 'opuc', 'pc_art.inc');
 const port = Number(process.env.PORT || 8791);
@@ -79,6 +99,14 @@ http.createServer((req, res) => {
     else if (url.startsWith('/shared/web/')) file = under(path.join(apps, 'shared', 'web'), url.slice(12));
     else file = under(path.join(apps, 'play', 'web'), url.slice(1));
     if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); res.end('not found'); return; }
+    if (url === '/play/ui/pcart.js') {
+        try {
+            const src = patchPcart(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
+            res.writeHead(200, { 'Content-Type': types['.js'], 'Cache-Control': 'no-store' });
+            res.end(src);
+        } catch (e) { console.error(String(e)); res.writeHead(500); res.end(String(e)); }
+        return;
+    }
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     fs.createReadStream(file).pipe(res);
 }).listen(port, () => console.log(`pc art generator on http://localhost:${port}/`));
