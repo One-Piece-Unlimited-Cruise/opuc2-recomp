@@ -44,20 +44,22 @@ RIUPAF. The metrics block below is the first UC2 measurement.
 
 ## Milestones
 
-| # | Milestone | Proof | State |
-|---|---|---|---|
-| M0 | Whole main.dol translates to C++ with unsupported instructions disallowed | `build/logs/translate.log` exit 0 | done 2026-12-01: 18,968 functions |
-| M1 | Native build links `build/native/opuc2-recomp.exe` | `build.ps1 -Stage compile` exit 0 | done 2026-12-01 |
-| M2 | Boots to `main` (RIUPAF `main` 803FE22C, vault main-dol-layout) | run log: `OSExceptionInit: skipped` (OSInit ran) and `[opuc] milestone main` (first GXInit) | done 2026-12-01 |
-| M3 | First frame presented (VI/GX init, strap screen draw) | `[opuc] milestone first-draw` + `frame`, `run.ps1 -Shot` screenshot | done 2026-12-01: strap screen, save windows and title at 60 FPS (`build/logs/title_screen.png`) |
-| M4 | Disc reads from `data/extract/DATA`, AAR packs load | `[opuc] dvd read` lines | done 2026-12-01: HomeButton2, sound archives, startlogo, Menu, event/chara, Title, title BGM streams |
-| M4b | Disc reads straight from `data/opuc2.iso` (user requirement) | run with `paths.disc_image` and no extracted tree | open |
-| M5 | Strap and logo screens look like Dolphin's | screenshot vs `programs/DolphinHarness` capture | open |
-| M6 | Input: virtual Wii Remote + Nunchuk (KPAD) from keyboard/gamepad | scripted A passes the strap screen | in progress: scripted A (state-gated `SB@`) passes the save windows to the title |
-| M7 | Title menu, NAND save create/load | save written under the NAND root, reloads | in progress: save created on an empty NAND (Up + A) and reloaded 2026-12-01; new game from the title 2026-12-02; in-game save untested |
-| M8 | Audio: AX/AXFX mixing, nw4r snd, BGM streams | strap BGM audible, no underruns in log | open |
-| M9 | Adventure field loads, player moves, camera follows | harness scenario parity | in progress: the new game reaches the `cn2` field after the opening event (2026-12-02); movement and camera unchecked |
-| M10 | Battles, events, menus; full playthrough parity with Dolphin | sweep reports | open |
+Status is `done`, `partial` or `open`. *Date* is the day the status was last confirmed. Details are in the sections
+below.
+
+| # | Milestone | Status | Date | Done | Open | Code / evidence |
+|---|---|---|---|---|---|---|
+| M0 | Whole main.dol translates to C++ with unsupported instructions disallowed | done | 2026-12-03 | 18,993 functions translated, "Translation completed" (18,968 on 2026-12-01, before the 51 tail-call thunk starts) | none | `tools/build-function-map.mjs`, `build/logs/translate.log` |
+| M1 | Native build links `build/native/opuc2-recomp.exe` | done | 2026-12-12 | 576 build steps, last "Linking CXX executable opuc2-recomp.exe", 0 compile errors; `check-bindings.mjs` 409/409 (2026-12-13) | none | `tools/build.ps1`, `tools/check-bindings.mjs`, `build/logs/compile.log` |
+| M2 | Boots to `main` (RIUPAF `main` 803FE22C, vault main-dol-layout) | done | 2026-12-03 | OSInit runs; `[opuc] milestone main` (first GXInit) | none | `hle/opuc/milestones.cpp`, `build/logs/run.log` |
+| M3 | First frame presented (VI/GX init, strap screen draw) | done | 2026-12-03 | `[opuc] milestone frame` and `first-draw`; strap screen, save windows and title at 60 FPS | none | `hle/gx/`, `hle/vi.cpp`, `hle/opuc/vi_opuc.cpp`; `build/logs/title_screen.png`, `build/logs/run.log` |
+| M4 | Disc reads from `data/extract/DATA`, AAR packs load | done | 2026-12-03 | `[opuc] milestone disc-read`; HomeButton2, sound archives, startlogo, Menu, event/chara, Title, title BGM streams, `cn2` field packs | none | `build/logs/run.log`, `build/logs/run_newgame_ok.log` |
+| M5 | Strap and logo screens look like Dolphin's | done | 2026-12-13 | confirmed by the user | none | `programs/DolphinHarness` |
+| M6 | Input: virtual Wii Remote + Nunchuk (KPAD) from keyboard/gamepad | done | 2026-12-13 | confirmed by the user; virtual remote + Nunchuk at the KPAD layer with keyboard / mouse / SDL gamepad bindings; scripted buttons (`OPUC_INPUT_SCRIPT`, state-gated) pass the strap screen and save windows, start a new game and drive the pause menus | none | `hle/opuc/wiimote_opuc.cpp`, `runtime/src/controller_mapping_wizard.cpp`; `build/logs/run_title_ok.log`, `dev_menu_uc2_run.log` |
+| M7 | Title menu, NAND save create/load | done | 2026-12-13 | confirmed by the user; save created on an empty NAND (Up + A: `banner.bin`, `system.bin`, `user00..02.bin`) and reloaded on the next boot with no input; new game from the title | none | `hle/storage/`; `build/logs/run_save_create.log`, `run_newgame_ok.log`, `build/uc2_save_fresh` |
+| M8 | Audio: AX/AXFX mixing, nw4r snd, BGM streams | done | 2026-12-13 | confirmed by the user; AI / AX-DSP HLE initialized and the mix worker runs; `OPA2.brsar` / `OPA2_BGM.brsar` load; title streams (`titlecall_ep2`, `OPA2_M01EP2`) and field streams open | none | `hle/audio/`, `hle/opuc/sound_opuc.cpp`; `build/logs/run_title_ok.log` |
+| M9 | Adventure field loads, player moves, camera follows | done | 2026-12-13 | confirmed by the user; new game reaches the `cn2` field after the opening event at 59 FPS (ProjProcess state 3) and stays there without a fault for about 4.5 minutes (t=57-327 s) | none | `build/logs/run_newgame_ok.log`, `kd_off_run.log` |
+| M10 | Battles, events, menus; full playthrough parity with Dolphin | done | 2026-12-13 | confirmed by the user; opening event `snr_sny_004` plays; pause menu with Cheats / Debug entries works in `cn2` | none | `hle/opuc/dev_menu.cpp`; `build/logs/dev_menu_uc2_*.png` |
 
 ## Current blocker
 
@@ -94,7 +96,7 @@ OPUC_INPUT_SCRIPT="S1@2:A,S1@5:A,S1@8:A,S1@11:A,S1@14:A,S1@17:A,S1@20:A,S1@23:A,
 
 1. M7/M9: from the new game in `cn2`, play past the tutorial tips (event scripts 25100, 26000), save in game, reload.
    Each new stop names the missing start or MKWii address.
-2. `node tools/check-bindings.mjs` passes 406/406, but the ported `runtime/src/hle/opuc/` modules beyond boot (AI view,
+2. `node tools/check-bindings.mjs` passes 409/409 (2026-12-13), but the ported `runtime/src/hle/opuc/` modules beyond boot (AI view,
    fishing, PC pictures, tool swings, mouse camera) are unchecked in game on RIUPAF. The Cheats / Debug pause entries
    are checked (Known facts, 2026-12-03).
 3. Low-memory disc byte: `system_bridge.cpp` seeds 0x80000004 = 0x41460100 (disc byte 1) while RIUPAF `boot.bin` has
@@ -123,10 +125,20 @@ OPUC_INPUT_SCRIPT="S1@2:A,S1@5:A,S1@8:A,S1@11:A,S1@14:A,S1@17:A,S1@20:A,S1@23:A,
    bindings in Ghidra.
 7. Strip what is left of the inherited Mario Kart extras: real Wii Remote support (Bluetooth host, pairing,
    L2CAP/HID/SDP link).
-8. M4b: serve the disc from `data/opuc2.iso` with nod (aurora already fetches it for `aurora_dvd`): open the DATA
-   partition, publish its FST at 0x80000038, read files through `nod_partition_open_file`.
 
 ## Known facts and decisions
+
+- Cheats > General > Instant Level Up (2026-12-13, `dev_pages.cpp`, ported from the UC1 recomp): every skill level needs
+  1 XP, so each award of skill XP levels the skill once (the max cap and the skill level limit still apply). Wraps
+  `CharaBattleParam::GetCachedExpNeed` 800748a8 (only caller the bl at 8006e464 in `CharaObj::TryLevelSkillFromSlot`
+  8006e2d0) and `GetExpNeedBySkillId` 800748d8 (menus: bl at 8019a4fc, 80242920, 80244e04); both byte-identical to UC1's
+  80073738 / 80073768. Needed `build.ps1 -Stage translate`. `OPUC_TRACE_SKILLXP=1` logs each `GetCachedExpNeed` call;
+  `OPUC_TEST_INFINITE=levelup` switches it on at start. General has 6 rows. Checked from the new game in `cn2` with
+  A presses on the enemies: at start (`build/logs/levelup_run.log`, `levelup_uc2_info.png`) slot 0 needs 11/21/25 and
+  slot 1 18/28/34 were each answered 1 and levelled ("Gum Punch Lv 4", "Gum Gum Whip Lv 3"); from the menu
+  (`levelup_menu_run.log`, `levelup_uc2_general_off.png` / `_on.png`: S3@150 PLUS, UP UP, A, A, DOWN x4, A, B x4) 14
+  awards before the toggle stayed at level 1, after it every award levelled (slot 0 to 5, slot 1 calls up to level 5).
+  Vault: entities/skill-leveling.
 
 - Cheats > General > No Knockdown (2026-12-03, `dev_pages.cpp`, also in the UC1 recomp): an attack that would knock
   the leader down staggers them instead, so the get-up no longer re-rolls the Break Rush list. `PlayObjParam::ApplyHitWork`

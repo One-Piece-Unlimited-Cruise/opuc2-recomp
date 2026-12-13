@@ -5,7 +5,8 @@
 //                     (the leader's CharaBreakRush window held open, CharaBreakRush::Update 8002fa54), Freeze Enemies
 //                     (EnemyManager +0xE, what the script EnemyStop(true) writes), No Knockdown (an attack that would
 //                     knock the leader down staggers them instead: PlayObjParam::ApplyHitWork 8012fe28 and
-//                     PlayObjDamage::EnterFromHitWork 8012911c).
+//                     PlayObjDamage::EnterFromHitWork 8012911c), Instant Level Up (every skill level needs 1 XP:
+//                     CharaBattleParam::GetCachedExpNeed 800748a8 and GetExpNeedBySkillId 800748d8 answer 1).
 //   Cheats > Fishing  Max Line, Infinite Line Strength (fishing_pc.cpp, the CharaFishing::Update wrapper).
 //   Cheats > Items    the Items page (dev_menu.cpp).
 //   Debug > AI        the Enemy AI view (ai_view.cpp).
@@ -58,7 +59,8 @@ Row Open(std::u16string label, std::u16string desc, std::u16string help,
     return r;
 }
 
-bool g_freeze = false, g_infiniteHp = false, g_infiniteSp = false, g_alwaysBreakRush = false, g_noKnockdown = false;
+bool g_freeze = false, g_infiniteHp = false, g_infiniteSp = false, g_alwaysBreakRush = false, g_noKnockdown = false,
+     g_instantLevelUp = false;
 
 // --- per frame: Freeze enemies ---------------------------------------------------------------------------------------
 // Leader: *(CharaManager (0x8069766C) + 0x88). PlayObj PO = **(chara + 0x20); status slot PS = **(*(PO + 0x3C) + 0x34);
@@ -99,6 +101,8 @@ std::vector<Row> GeneralRows(const CpuContext&) {
                          [](const CpuContext&) { g_alwaysBreakRush = !g_alwaysBreakRush; }));
     rows.push_back(OnOff(u"No Knockdown", u"Attacks never knock you down.", g_noKnockdown,
                          [](const CpuContext&) { g_noKnockdown = !g_noKnockdown; }));
+    rows.push_back(OnOff(u"Instant Level Up", u"Skills need only 1 XP per level.", g_instantLevelUp,
+                         [](const CpuContext&) { g_instantLevelUp = !g_instantLevelUp; }));
     rows.push_back(OnOff(u"Freeze Enemies", u"Enemies stop where they are.", g_freeze,
                          [](const CpuContext&) { g_freeze = !g_freeze; if (!g_freeze) Tick(); }));
     return rows;
@@ -117,7 +121,7 @@ std::vector<Row> FishingRows(const CpuContext&) {
 
 std::vector<Row> CheatsRows(const CpuContext&) {
     std::vector<Row> rows;
-    rows.push_back(Open(u"General", u"HP, SP, Break Rush, knockdowns and enemies.", u"A: switch", GeneralRows));
+    rows.push_back(Open(u"General", u"HP, SP, Break Rush, knockdowns, skill levels and enemies.", u"A: switch", GeneralRows));
     rows.push_back(Open(u"Fishing", u"Fishing line length and strength.", u"A: switch", FishingRows));
     Row items;
     items.label = u"Items";
@@ -159,8 +163,9 @@ std::shared_ptr<Page> DebugPage() {
 
 bool InfiniteHp() { return g_infiniteHp; }
 bool InfiniteSp() { return g_infiniteSp; }
+bool InstantLevelUp() { return g_instantLevelUp; }
 
-// Test helpers. OPUC_TEST_INFINITE="hp,sp,breakrush,maxline,linestrength" switches those cheats on at start.
+// Test helpers. OPUC_TEST_INFINITE="hp,sp,breakrush,noknockdown,levelup,maxline,linestrength" switches those cheats on at start.
 // OPUC_TEST_STATUS_HIT=<frames>: that many field camera frames in, the leader's gauges get the game's own calls once,
 // AddCurrent(HP, -30), SetMax(HP, max / 2), AddCurrent(SP, -40), AddMax(SP, -50), with the values logged before and
 // after.
@@ -173,10 +178,12 @@ void TestInit() {
         g_infiniteSp = std::strstr(e, "sp") != nullptr;
         g_alwaysBreakRush = std::strstr(e, "breakrush") != nullptr;
         g_noKnockdown = std::strstr(e, "noknockdown") != nullptr;
+        g_instantLevelUp = std::strstr(e, "levelup") != nullptr;
         OpucFishing::Dev().maxLine = std::strstr(e, "maxline") != nullptr;
         OpucFishing::Dev().infiniteLineStrength = std::strstr(e, "linestrength") != nullptr;
         RT_LOG(RT_TAG_HLE) << "[opuc] test: Infinite HP " << g_infiniteHp << ", Infinite SP " << g_infiniteSp
-                           << ", Always Breakrush " << g_alwaysBreakRush << ", No Knockdown " << g_noKnockdown << ", Max Line " << OpucFishing::Dev().maxLine
+                           << ", Always Breakrush " << g_alwaysBreakRush << ", No Knockdown " << g_noKnockdown
+                           << ", Instant Level Up " << g_instantLevelUp << ", Max Line " << OpucFishing::Dev().maxLine
                            << ", Infinite Line Strength " << OpucFishing::Dev().infiniteLineStrength << std::endl;
     }
 }
@@ -516,3 +523,36 @@ REGISTER_NATIVE_WRAPPER_AS(0x803C2850, OpucDev_RandNextU32, "OpucDev_RandNextU32
 
 // The overlay (settings_overlay.cpp, ImGui thread): the Enemy AI view panels.
 void OpucDev_DrawOverlays() { OpucAiView::DrawPanels(); }
+
+// Instant Level Up. CharaObj::TryLevelSkillFromSlot 8006e2d0 gives the slot one XP per qualifying hit on an enemy,
+// then levels the skill up when XP >= CharaBattleParam::GetCachedExpNeed(param = chara +0x140 r3, slot r4, level r5)
+// 800748a8 (u16 at param +0x510 + slot * 58 + (level - 1) * 2, 0 while the exp_ cache param +0x6F0 is null) and puts
+// XP back to 0; its only caller is the bl at 8006e464. GetExpNeedBySkillId(param r3, skillId r4, level r5) 800748d8
+// reads the same need from the exp_ rows (*(param +0x6F0), count param +8, 64 bytes: +0 skillId, +4 u16 per level) for
+// the menus (bl at 8019a4fc, 80242920, 80244e04). Both are byte-identical to UC1's 80073738 / 80073768. With the switch
+// on, both answer 1 wherever the game would ask for more, so every hit that awards XP levels the skill once (one level
+// per call; the max cap and the skill level limit gates are untouched). OPUC_TRACE_SKILLXP=1 logs each
+// GetCachedExpNeed call.
+namespace {
+bool TraceSkillXp() {
+    static const bool on = std::getenv("OPUC_TRACE_SKILLXP") != nullptr;
+    return on;
+}
+}  // namespace
+
+extern "C" void OpucDev_GetCachedExpNeed(CpuContext* ctx) {
+    const uint32_t slot = ctx->gpr[4], level = ctx->gpr[5];
+    GuestFunctions::NextTranslation(0x800748A8)(ctx);
+    const uint32_t need = ctx->gpr[3];
+    if (OpucDev::InstantLevelUp() && need > 1) ctx->gpr[3] = 1;
+    if (TraceSkillXp())
+        RT_LOG(RT_TAG_HLE) << "[opuc] skill xp: slot " << slot << " level " << level << " need " << need << " -> "
+                           << ctx->gpr[3] << (OpucDev::InstantLevelUp() ? " (Instant Level Up)" : "") << std::endl;
+}
+REGISTER_NATIVE_WRAPPER_AS(0x800748A8, OpucDev_GetCachedExpNeed, "OpucDev_GetCachedExpNeed");
+
+extern "C" void OpucDev_GetExpNeedBySkillId(CpuContext* ctx) {
+    GuestFunctions::NextTranslation(0x800748D8)(ctx);
+    if (OpucDev::InstantLevelUp() && ctx->gpr[3] > 1) ctx->gpr[3] = 1;
+}
+REGISTER_NATIVE_WRAPPER_AS(0x800748D8, OpucDev_GetExpNeedBySkillId, "OpucDev_GetExpNeedBySkillId");

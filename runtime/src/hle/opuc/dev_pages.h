@@ -41,6 +41,9 @@ void Tick();
 bool InfiniteHp();
 bool InfiniteSp();
 
+// The Instant Level Up switch, for the skill XP wrappers in dev_pages.cpp.
+bool InstantLevelUp();
+
 // Test helper OPUC_TEST_STATUS_HIT (dev_pages.cpp), once per field camera frame (the Solo camera wrapper).
 void TestFieldFrame(const CpuContext& c);
 
