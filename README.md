@@ -114,8 +114,8 @@ The setup in [`launcher/`](launcher/README.md) is the player-facing way in: one 
 (`opuc2-recomp-setup.exe`, an AppImage, a macOS .pkg) that carries the translator and a portable compiler toolchain
 but no game code. Run it, pick your PAL `RIUPAF` disc image, and it checks the image, extracts it, translates and
 compiles the game on your machine (a one-time wait), installs it with shortcuts, and starts it. If you have a Wii
-`SYSCONF` (system settings) in a Dolphin user folder, setup copies it into the game's NAND; without one the game still
-starts. Started again (or from the shortcut) it
+`SYSCONF` (system settings) in a Dolphin user folder, setup copies it into the game's NAND; without one it asks which
+language the game starts in (English, German, French, Spanish or Italian) and creates the settings for it. Started again (or from the shortcut) it
 launches the game, and a newer setup updates the installation in place.
 
 Build the Windows setup with `powershell -ExecutionPolicy Bypass -File launcher/Build-Installer.ps1`; see
@@ -134,8 +134,8 @@ On Windows you'll need: .NET 11 SDK, Node.js 20+, CMake 3.25+, Ninja and LLVM-Mi
 1. Extract your disc into `data/extract/DATA` at the repository root (for example with
    `wit extract <your image> data/extract`). `data/` is ignored by git; it can be a folder or a directory link.
 2. Copy a Wii `SYSCONF` from a Dolphin user folder (`Wii/shared2/sys/SYSCONF`) and point `OPUC_SYSCONF` at it, or place
-   it at `data/dolphin-user/Wii/shared2/sys/SYSCONF`. Optional: without one the SC library's NANDOpen fails and the game
-   still boots (the runtime answers SCCheckStatus itself).
+   it at `data/dolphin-user/Wii/shared2/sys/SYSCONF`. The game takes its language from it (IPL.LNG). Optional: without
+   one the SC library's NANDOpen fails and the game still boots, in English.
 3. Translate and compile:
 
 ```powershell

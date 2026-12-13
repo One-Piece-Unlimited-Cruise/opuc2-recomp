@@ -2,9 +2,12 @@ namespace Opuc2Recomp.Setup.Common;
 
 /// <summary>
 /// One Piece Unlimited Cruise runs the Wii SC library translated, and SCInit reads <c>/shared2/sys/SYSCONF</c> from the
-/// NAND during OSInit. The runtime answers SCCheckStatus itself (runtime/src/hle/sc.cpp), so the game also boots without
-/// the file (checked 2026-11-23: NANDOpen fails, boot continues to the save check). When the user has one (a Wii or
+/// NAND at boot. The runtime drains the NAND callbacks inside SCCheckStatus (runtime/src/hle/sc.cpp), so the game's own
+/// SCCheckStatus parses the file and uses its settings, the system language among them. The game also boots without
+/// the file (checked 2026-12-13: NANDOpen fails, the game starts in English). When the user has one (a Wii or
 /// Dolphin system settings file), setup copies it into the NAND the runtime will use so the game reads real settings.
+/// When there is none, setup can write a default one in the language the user picks (<see cref="SysconfFile"/>).
+/// Every setup run installs the SYSCONF again and replaces the one in the NAND (<see cref="EnsureSeeded"/>).
 /// </summary>
 public static class SysconfSeed
 {
@@ -14,9 +17,10 @@ public static class SysconfSeed
     public const int SysconfLength = 0x4000;
 
     public const string NotFoundNote =
-        "No Wii SYSCONF was found in a Dolphin user folder; the game starts without one. To give it your console " +
-        "settings, run setup again with --sysconf <file> (your Wii NAND /shared2/sys/SYSCONF, or Dolphin Emulator/Wii/" +
-        "shared2/sys/SYSCONF).";
+        "No Wii SYSCONF was found in a Dolphin user folder; the game starts without one, in English. To give it your " +
+        "console settings, run setup again with --sysconf <file> (your Wii NAND /shared2/sys/SYSCONF, or Dolphin " +
+        "Emulator/Wii/shared2/sys/SYSCONF), or with --language <" + SysconfLanguages.OptionValues + "> to create one " +
+        "in that language.";
 
     public static string InvalidMessage(string path) =>
         $"{path} is not a Wii SYSCONF (expected a {SysconfLength:N0}-byte file starting with SCv0).";
@@ -112,47 +116,72 @@ public static class SysconfSeed
     }
 
     /// <summary>
-    /// Gives the NAND the runtime will use a SYSCONF when the user has one. An existing one is never replaced, because the game
-    /// and the runtime settings bar may already have written to it.
+    /// Installs the SYSCONF on every setup run, replacing the one the NAND has: the explicit file, else the legacy
+    /// per-episode one (only while the shared NAND has none, as a migration), else one found in a Dolphin user folder,
+    /// else a default one in <paramref name="language"/> (<see cref="SysconfFile.CreateDefault"/>). With none of
+    /// these there is nothing to install, and the NAND keeps the SYSCONF it has, or stays without one.
     /// </summary>
     /// <returns>The SYSCONF path inside the NAND, or null when there is none and no source was found.</returns>
-    public static string? EnsureSeeded(string? installDirectory, string? explicitSource, Action<string> log)
+    public static string? EnsureSeeded(string? installDirectory, string? explicitSource, Action<string> log,
+        SysconfLanguage? language = null)
     {
         var nandRoot = ResolveNandRoot(installDirectory);
         var target = Path.Combine(nandRoot, NandRelativePath);
-        if (IsValidSysconf(target))
-        {
-            if (explicitSource is not null)
-                log($"The NAND already has a SYSCONF; {explicitSource} was not copied over it ({target}).");
-            return target;
-        }
+        var hadSysconf = IsValidSysconf(target);
 
-        string source;
+        string? source;
         if (explicitSource is not null)
         {
             source = Path.GetFullPath(explicitSource);
             if (!IsValidSysconf(source)) throw new InvalidDataException(InvalidMessage(source));
         }
-        else if (LegacySysconf(installDirectory, nandRoot) is { } legacy)
-        {
-            source = legacy;
-        }
         else
         {
-            var found = FindDolphinSysconf();
-            if (found is null)
+            source = (hadSysconf ? null : LegacySysconf(installDirectory, nandRoot)) ?? FindDolphinSysconf();
+        }
+
+        if (source is null)
+        {
+            if (language is { } chosen) return WriteDefault(target, chosen, hadSysconf, log);
+            if (hadSysconf)
             {
-                log(NotFoundNote);
-                return null;
+                log($"No Wii SYSCONF was given or found; the NAND keeps its SYSCONF ({target}).");
+                return target;
             }
-            source = found;
+            log(NotFoundNote);
+            return null;
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var temporary = target + ".tmp";
         File.Copy(source, temporary, overwrite: true);
         File.Move(temporary, target, overwrite: true);
-        log($"Seeded the NAND SYSCONF from {source}.");
+        log(hadSysconf
+            ? $"Replaced the NAND SYSCONF with {source}."
+            : $"Seeded the NAND SYSCONF from {source}.");
+        return target;
+    }
+
+    /// <summary>
+    /// Whether setup has no SYSCONF to install and so needs a language: no legacy one to migrate and none in a
+    /// Dolphin user folder. An explicit <c>--sysconf</c> is the caller's to check.
+    /// </summary>
+    public static bool NeedsLanguageChoice(string? installDirectory)
+    {
+        if (FindDolphinSysconf() is not null) return false;
+        var nandRoot = ResolveNandRoot(installDirectory);
+        return IsValidSysconf(Path.Combine(nandRoot, NandRelativePath)) ||
+               LegacySysconf(installDirectory, nandRoot) is null;
+    }
+
+    private static string WriteDefault(string target, SysconfLanguage language, bool replacing, Action<string> log)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        var temporary = target + ".tmp";
+        File.WriteAllBytes(temporary, SysconfFile.CreateDefault(language));
+        File.Move(temporary, target, overwrite: true);
+        log($"No Wii SYSCONF was found to copy; {(replacing ? "replaced the NAND SYSCONF with" : "created")} one with " +
+            $"the system language {SysconfLanguages.NameOf(language)} ({target}).");
         return target;
     }
 }

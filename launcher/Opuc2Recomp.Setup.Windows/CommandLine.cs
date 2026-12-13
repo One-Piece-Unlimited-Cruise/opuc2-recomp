@@ -44,6 +44,9 @@ internal sealed class CommandLine
     public AppMode Mode { get; private set; } = AppMode.Help;
     public string? GamePath { get; private set; }
     public string? SysconfPath { get; private set; }
+
+    /// <summary><c>--language</c>: the system language of a SYSCONF setup creates when none is found.</summary>
+    public SysconfLanguage? SysconfLanguage { get; private set; }
     public string? InstallDirectory { get; private set; }
     public bool Quiet { get; private set; }
     public bool ProgressJson { get; private set; }
@@ -97,6 +100,9 @@ internal sealed class CommandLine
                 case "--progress-json": result.ProgressJson = true; break;
                 case "--game": result.GamePath = RequireValue(args, ref i); break;
                 case "--sysconf": result.SysconfPath = RequireValue(args, ref i); break;
+                case "--language":
+                    result.SysconfLanguage = SysconfLanguages.Parse(RequireValue(args, ref i), "--language");
+                    break;
                 case "--install-dir": result.InstallDirectory = RequireValue(args, ref i); break;
                 default:
                     throw new ArgumentException($"Unknown option: {args[i]}. Run with --help for the options.");
@@ -163,6 +169,7 @@ internal sealed class CommandLine
 
         Reject(GamePath is not null && !rules.AcceptsGame, "--game");
         Reject(SysconfPath is not null && !rules.AcceptsSysconf, "--sysconf");
+        Reject(SysconfLanguage is not null && !rules.AcceptsSysconf, "--language");
         Reject(InstallDirectory is not null && !rules.AcceptsInstallDirectory, "--install-dir");
         Reject(ProgressJson && !rules.AcceptsProgressJson, "--progress-json");
         Reject(PayloadRootPath is not null && !rules.RequiresPayloadRoot, "--payload-root");

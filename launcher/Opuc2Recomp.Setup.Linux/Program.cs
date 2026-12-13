@@ -59,8 +59,11 @@ internal static class Program
                     break;
                 case "seed-sysconf":
                     SysconfSeed.EnsureSeeded(flags.GetValueOrDefault("install-dir"), NonEmpty(flags, "sysconf"),
-                        Console.WriteLine);
+                        Console.WriteLine, LanguageFlag(flags));
                     break;
+                case "needs-sysconf-language":
+                    // Exit 0 when setup finds no SYSCONF to install (setup.command then asks for a language).
+                    return SysconfSeed.NeedsLanguageChoice(flags.GetValueOrDefault("install-dir")) ? 0 : 1;
                 case "unpack-payload":
                     PayloadBundle.Extract(
                         NonEmpty(flags, "payload") ?? throw new ArgumentException("unpack-payload requires --payload FILE."),
@@ -120,7 +123,7 @@ internal static class Program
         // The SYSCONF is optional (the game boots without one), but an explicit --sysconf is checked before the long
         // build rather than after it.
         reporter.Progress(InstallStages.Validate, "Checking the Wii system settings (SYSCONF)", 7);
-        SysconfSeed.EnsureSeeded(installDir, NonEmpty(flags, "sysconf"), reporter.Diagnostic);
+        SysconfSeed.EnsureSeeded(installDir, NonEmpty(flags, "sysconf"), reporter.Diagnostic, LanguageFlag(flags));
 
         var dataDir = Path.Combine(assetsDir, "DATA");
         var iconDir = Path.Combine(workspace, "build", "icon");
@@ -279,19 +282,36 @@ internal static class Program
             Console.WriteLine(game is null ? "A disc image is required." : $"No file at {game}.");
         }
 
-        if (!flags.ContainsKey("sysconf") &&
-            !SysconfSeed.IsValidSysconf(Path.Combine(SysconfSeed.ResolveNandRoot(null), SysconfSeed.NandRelativePath)) &&
-            SysconfSeed.FindDolphinSysconf() is null)
+        if (!flags.ContainsKey("sysconf") && !flags.ContainsKey("language") && SysconfSeed.NeedsLanguageChoice(null))
         {
             Console.WriteLine();
-            Console.WriteLine("No Wii SYSCONF was found in a Dolphin user folder. The game starts without one; to give it your");
-            Console.WriteLine("console settings, enter the SYSCONF from your Wii (NAND /shared2/sys/SYSCONF) or Dolphin.");
+            Console.WriteLine("No Wii SYSCONF was found in a Dolphin user folder. Setup installs one on every run, replacing the");
+            Console.WriteLine("one the game has. To give the game your console settings, enter the SYSCONF from your Wii (NAND");
+            Console.WriteLine("/shared2/sys/SYSCONF) or Dolphin, or leave it empty to choose a language.");
             while (true)
             {
-                var sysconf = ReadPath("SYSCONF path (empty to continue without): ");
+                var sysconf = ReadPath("SYSCONF path (empty to choose a language): ");
                 if (sysconf is null) break;
                 if (SysconfSeed.IsValidSysconf(sysconf)) { flags["sysconf"] = sysconf; break; }
                 Console.WriteLine($"That is not a Wii SYSCONF (a {SysconfSeed.SysconfLength:N0}-byte file starting with SCv0).");
+            }
+            if (!flags.ContainsKey("sysconf"))
+            {
+                Console.WriteLine();
+                Console.WriteLine("Setup creates the Wii system settings instead. Choose the language the game starts in:");
+                foreach (var line in SysconfLanguages.MenuLines()) Console.WriteLine(line);
+                while (true)
+                {
+                    Console.Write("Language [1]: ");
+                    var languageAnswer = Console.ReadLine();
+                    if (string.IsNullOrWhiteSpace(languageAnswer)) { flags["language"] = "en"; break; }
+                    if (SysconfLanguages.TryParse(languageAnswer, out var language))
+                    {
+                        flags["language"] = SysconfLanguages.All.First(choice => choice.Language == language).Code;
+                        break;
+                    }
+                    Console.WriteLine($"Enter a number from 1 to {SysconfLanguages.All.Count} or one of {SysconfLanguages.OptionValues}.");
+                }
             }
         }
 
@@ -317,6 +337,12 @@ internal static class Program
         var answer = Console.ReadLine()?.Trim();
         return string.IsNullOrEmpty(answer) || answer.StartsWith('y') || answer.StartsWith('Y') ? Launch() : 0;
     }
+
+    /// <summary>--language: the system language of a SYSCONF setup creates when none is found.</summary>
+    private static SysconfLanguage? LanguageFlag(Dictionary<string, string?> flags) =>
+        NonEmpty(flags, "language") is { } text ? SysconfLanguages.Parse(text, "--language")
+        : flags.ContainsKey("language") ? throw new ArgumentException($"--language requires one of {SysconfLanguages.OptionValues}.")
+        : null;
 
     /// <summary>
     /// Reads a path typed or dropped into the terminal: surrounding quotes and backslash-escaped spaces (what terminals
@@ -395,7 +421,7 @@ internal static class Program
         Usage: {ProductNames.SetupBaseName} <command> [options]
                {ProductNames.SetupBaseName}            (from a terminal: guided install, or start the game when current)
 
-          install [--game DISC_IMAGE] [--sysconf FILE] [--install-dir DIR] [--force-clean-build]
+          install [--game DISC_IMAGE] [--sysconf FILE] [--language CODE] [--install-dir DIR] [--force-clean-build]
                   [--translator-bin PATH] [--disc-tool-bin PATH] [--cc PATH] [--cxx PATH]
                   [--fuse-ld NAME_OR_PATH] [--cmake PATH] [--ninja PATH] [--native-prebuilt-dir DIR]
                   [--sysroot PATH] [--progress-json] [--workspace DIR]
@@ -404,7 +430,12 @@ internal static class Program
           uninstall        Remove the installed game and its menu entry (saves and settings are kept)
           launch           Start the installed game
           check-products   Report whether the installed game is current
-          seed-sysconf [--sysconf FILE]          Copy a Wii SYSCONF into the runtime's NAND if it has none
+          seed-sysconf [--sysconf FILE] [--language CODE]
+                           Install a Wii SYSCONF into the runtime's NAND, replacing the one there; with
+                           --language ({SysconfLanguages.OptionValues}) write one in that system language when no
+                           SYSCONF file is given or found
+          needs-sysconf-language
+                           Exit 0 when setup finds no SYSCONF to install (none in a Dolphin user folder), else 1
           make-icon --data-root DIR --out DIR    Write the product icon from an extracted disc's DATA root
           unpack-payload --payload FILE --into DIR
                            Unpack a setup payload (.tar.xz) into a new or empty directory (used by the AppImage)

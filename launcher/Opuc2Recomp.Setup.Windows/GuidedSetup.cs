@@ -105,24 +105,24 @@ internal static class GuidedSetup
         }
 
         string? sysconf = null;
-        var plannedSysconf = Path.Combine(SysconfSeed.ResolveNandRoot(installDirectory), SysconfSeed.NandRelativePath);
-        if (!SysconfSeed.IsValidSysconf(plannedSysconf))
+        SysconfLanguage? language = null;
+        // Every run installs the SYSCONF again, replacing the one in the NAND (SysconfSeed.EnsureSeeded).
+        var found = SysconfSeed.FindDolphinSysconf();
+        if (found is not null)
         {
-            var found = SysconfSeed.FindDolphinSysconf();
-            if (found is not null)
-            {
-                Console.Out.WriteLine($"Using the Wii system settings (SYSCONF) from {found}.");
-            }
-            else
-            {
-                Console.Out.WriteLine();
-                Console.Out.WriteLine("No Wii system settings file (SYSCONF) was found in a Dolphin user folder. The game");
-                Console.Out.WriteLine("starts without one. To give it your console's settings, choose the SYSCONF from your");
-                Console.Out.WriteLine(@"Wii NAND (/shared2/sys/SYSCONF) or from Dolphin (Dolphin Emulator\Wii\shared2\sys\SYSCONF).");
-                // Cancelling the dialog and leaving the prompt empty continues without one.
-                sysconf = AskForFile("Select a Wii SYSCONF (optional)", "SYSCONF\0SYSCONF\0All files (*.*)\0*.*\0\0",
-                    "SYSCONF path");
-            }
+            Console.Out.WriteLine($"Using the Wii system settings (SYSCONF) from {found}.");
+        }
+        else if (SysconfSeed.NeedsLanguageChoice(installDirectory))
+        {
+            Console.Out.WriteLine();
+            Console.Out.WriteLine("No Wii system settings file (SYSCONF) was found in a Dolphin user folder. Setup installs one");
+            Console.Out.WriteLine("on every run, replacing the one the game has. To give the game your console's settings, choose");
+            Console.Out.WriteLine(@"the SYSCONF from your Wii NAND (/shared2/sys/SYSCONF) or from Dolphin");
+            Console.Out.WriteLine(@"(Dolphin Emulator\Wii\shared2\sys\SYSCONF), or cancel to choose a language.");
+            // Cancelling the dialog and leaving the prompt empty writes a SYSCONF in the chosen language instead.
+            sysconf = AskForFile("Select a Wii SYSCONF (optional)", "SYSCONF\0SYSCONF\0All files (*.*)\0*.*\0\0",
+                "SYSCONF path");
+            if (sysconf is null) language = AskLanguage();
         }
 
         var keepBuildFiles = AskKeepBuildFiles(new Installation(installDirectory));
@@ -140,6 +140,7 @@ internal static class GuidedSetup
                 GamePath = game,
                 InstallDirectory = installDirectory,
                 SysconfPath = sysconf,
+                SysconfLanguage = language,
                 KeepBuildFiles = keepBuildFiles
             }, cancellationSignal.Token).GetAwaiter().GetResult();
         }
@@ -209,6 +210,22 @@ internal static class GuidedSetup
         Console.Out.WriteLine("Keep them if you want to change the recompilation's build configuration and recompile the");
         Console.Out.WriteLine("game yourself, or to make later updates faster. Without them only the game folder stays.");
         return Confirm("Keep the translated source and build tools?", defaultAnswer: keptBefore);
+    }
+
+    /// <summary>The system language of the SYSCONF setup writes when no SYSCONF file is given or found; Enter keeps English.</summary>
+    private static SysconfLanguage AskLanguage()
+    {
+        Console.Out.WriteLine();
+        Console.Out.WriteLine("Setup creates the Wii system settings instead. Choose the language the game starts in:");
+        foreach (var line in SysconfLanguages.MenuLines()) Console.Out.WriteLine(line);
+        while (true)
+        {
+            Console.Out.Write("Language [1]: ");
+            var answer = Console.ReadLine();
+            if (string.IsNullOrWhiteSpace(answer)) return SysconfLanguage.English;
+            if (SysconfLanguages.TryParse(answer, out var language)) return language;
+            Console.Out.WriteLine($"Enter a number from 1 to {SysconfLanguages.All.Count} or one of {SysconfLanguages.OptionValues}.");
+        }
     }
 
     /// <summary>A file chosen in the Windows file dialog, or typed in the console when the dialog is unavailable.</summary>

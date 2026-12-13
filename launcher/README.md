@@ -14,7 +14,8 @@ installs one product, and it has a guided mode of its own.
 ## What a player does
 
 **Windows.** Download `opuc2-recomp-setup.exe` and double-click it. It asks for the disc image (file dialog; ISO, WBFS,
-RVZ, WIA, GCZ, CISO, GCM), copies the Wii `SYSCONF` from the Dolphin user folder if there is one (optional), confirms the install
+RVZ, WIA, GCZ, CISO, GCM), copies the Wii `SYSCONF` from the Dolphin user folder if there is one (otherwise it lets you pick one or choose the
+game's language), confirms the install
 folder (`%LOCALAPPDATA%\Programs\One Piece Unlimited Recompilation Episode 2`), installs, and offers to start the game.
 It adds a desktop and Start menu shortcut and an Apps & features entry. Running the shortcut, or the installed
 `opuc2-recomp-setup.exe`, starts the game (its console window stays open while the game runs; closing it ends the
@@ -24,9 +25,15 @@ Running a newer downloaded setup updates the installation (the disc image is ask
 **Linux.** `opuc2-recomp-setup-x86_64.AppImage` / `-aarch64.AppImage`, same flow in the terminal.
 **macOS.** `opuc2-recomp-setup.pkg` installs a setup app that runs the same flow in Terminal.
 
-The game reads the Wii system settings (`SYSCONF`, NAND `/shared2/sys/SYSCONF`) during boot. It also starts without
-one, so this is optional: setup copies yours once into the NAND the runtime uses (from `--sysconf`, or found in a
-Dolphin user folder) and never overwrites it afterwards. That NAND is the one both episodes share
+The game reads the Wii system settings (`SYSCONF`, NAND `/shared2/sys/SYSCONF`) during boot and takes its language
+from them (IPL.LNG). Every setup run (install, update, repair) installs the SYSCONF into the NAND the runtime uses and
+replaces the one there: from `--sysconf`, else one found in a Dolphin user folder. When neither exists, the guided
+setups (Windows, Linux, macOS) ask for the language instead: English, German, French, Spanish or Italian (Enter keeps
+English). Setup then writes a SYSCONF with the defaults of a fresh Dolphin NAND and that language
+(`SysconfFile.CreateDefault`); it leaves out the items that belong to one console (paired remotes, nickname, country,
+parental control, network). Unattended installs pass `--language <en|de|fr|es|it>` for the same; it is ignored when a
+SYSCONF file is given or found. An unattended run with none of these has nothing to install and leaves the NAND's
+SYSCONF as it is; without any SYSCONF the game starts in English. That NAND is the one both episodes share
 (`%LOCALAPPDATA%\One Piece Unlimited Recompilation\NAND`), so Episode 2 finds the Episode 1 save; Config.toml stays
 in the episode's own folder.
 
@@ -34,11 +41,11 @@ in the episode's own folder.
 
 ```
 opuc2-recomp-setup.exe                         guided install, update or launch
-  --silent --game <image> [--install-dir <dir>] [--sysconf <file>] [--portable]
+  --silent --game <image> [--install-dir <dir>] [--sysconf <file>] [--language <code>] [--portable]
            [--keep-build-files | --remove-build-files] [--progress-json]
   --verify-inputs --game <image> [--progress-json]
   --check-products [--install-dir <dir>] [--progress-json]     exit 2 = rebuild needed
-  --repair-products --install-dir <dir> [--sysconf <file>] [--progress-json]
+  --repair-products --install-dir <dir> [--sysconf <file>] [--language <code>] [--progress-json]
   --launch [--install-dir <dir>]
   --uninstall --install-dir <dir>  |  --silent-uninstall --install-dir <dir>
   --self-test | --version | --help

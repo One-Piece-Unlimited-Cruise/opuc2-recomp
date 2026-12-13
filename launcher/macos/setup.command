@@ -23,24 +23,27 @@ APPLESCRIPT
 }
 usage() {
     cat <<'EOF'
-Usage: setup.command --game IMAGE [--sysconf FILE] [--install-location {user|applications}]
+Usage: setup.command --game IMAGE [--sysconf FILE] [--language {en|de|fr|es|it}]
+                      [--install-location {user|applications}]
 
 Without arguments this script opens file pickers. It is normally launched by
 "One Piece Unlimited Recompilation Episode 2 Setup.app", not run directly.
 EOF
 }
 
-game=""; sysconf=""; install_location=applications
+game=""; sysconf=""; language=""; install_location=applications
 while (($#)); do
     case "$1" in
         --game) game=${2:-}; shift 2 ;;
         --sysconf) sysconf=${2:-}; shift 2 ;;
+        --language) language=${2:-}; shift 2 ;;
         --install-location) install_location=${2:-}; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) fail "unknown option: $1" ;;
     esac
 done
 [[ "$install_location" == user || "$install_location" == applications ]] || fail '--install-location must be user or applications'
+case "$language" in ""|en|de|fr|es|it) ;; *) fail '--language must be en, de, fr, es or it' ;; esac
 
 host_arch=$(uname -m)
 case "$host_arch" in arm64|x86_64) ;; *) fail "unsupported macOS architecture: $host_arch" ;; esac
@@ -96,11 +99,14 @@ done
 
 mkdir -p "$support_root" "$products"
 
-# The game boots without a Wii SYSCONF in the NAND, but uses the console settings in one when the user has it:
-# an existing one is kept, otherwise one from a Dolphin user folder is copied. seed-sysconf fails only for an explicit
-# file that is not a SYSCONF; the user may then pick another one or continue without.
+# The game boots without a Wii SYSCONF in the NAND, but uses the console settings in one when the user has it.
+# Every setup run installs it again, replacing the one in the NAND: the chosen file, else one from a Dolphin user
+# folder. seed-sysconf fails only for an explicit file that is not a SYSCONF; the user may then pick another one or
+# continue without. When no file is given or found, setup writes one in the system language the user chooses
+# (--language, or the list below).
 seed_args=()
 if [[ -n "$sysconf" ]]; then seed_args+=(--sysconf "$sysconf"); fi
+if [[ -n "$language" ]]; then seed_args+=(--language "$language"); fi
 if ! "$setup_cli" seed-sysconf ${seed_args[@]+"${seed_args[@]}"}; then
     sysconf=$(/usr/bin/osascript <<'APPLESCRIPT'
 set selectedFile to choose file with prompt "That file is not a Wii SYSCONF. Choose the SYSCONF from your Wii (NAND /shared2/sys/SYSCONF) or from a Dolphin user folder (Wii/shared2/sys/SYSCONF), or cancel to continue without one."
@@ -110,6 +116,19 @@ APPLESCRIPT
     if [[ -n "$sysconf" ]]; then
         "$setup_cli" seed-sysconf --sysconf "$sysconf" || fail 'the chosen file is not a Wii SYSCONF'
     fi
+fi
+if [[ -z "$language" && -z "$sysconf" ]] && "$setup_cli" needs-sysconf-language; then
+    # Cancelling the list keeps English, which is also what the game shows without a SYSCONF.
+    choice=$(/usr/bin/osascript <<'APPLESCRIPT'
+set picked to choose from list {"English", "German", "French", "Spanish", "Italian"} with prompt "No Wii system settings (SYSCONF) were found. Choose the language the game starts in:" default items {"English"}
+if picked is false then return "English"
+item 1 of picked
+APPLESCRIPT
+) || choice=English
+    case "$choice" in
+        German) language=de ;; French) language=fr ;; Spanish) language=es ;; Italian) language=it ;; *) language=en ;;
+    esac
+    "$setup_cli" seed-sysconf --language "$language" || fail 'the Wii system settings could not be created'
 fi
 
 "$resources/sync-workspace.command" "$workspace_source" "$workspace"

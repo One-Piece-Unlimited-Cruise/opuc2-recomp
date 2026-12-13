@@ -15,11 +15,12 @@ internal static class ConsoleCommands
         Console.Out.WriteLine();
         Console.Out.WriteLine("Commands:");
         Console.Out.WriteLine("  (no options)                        guided install, update or launch");
-        Console.Out.WriteLine("  --silent --game <image> [--install-dir <dir>] [--sysconf <file>] [--portable]");
+        Console.Out.WriteLine("  --silent --game <image> [--install-dir <dir>] [--sysconf <file>] [--language <code>]");
+        Console.Out.WriteLine("           [--portable]");
         Console.Out.WriteLine("           [--keep-build-files | --remove-build-files] [--progress-json]");
         Console.Out.WriteLine("  --verify-inputs --game <image> [--progress-json]");
         Console.Out.WriteLine("  --check-products [--install-dir <dir>] [--progress-json]");
-        Console.Out.WriteLine("  --repair-products --install-dir <dir> [--sysconf <file>] [--progress-json]");
+        Console.Out.WriteLine("  --repair-products --install-dir <dir> [--sysconf <file>] [--language <code>] [--progress-json]");
         Console.Out.WriteLine("  --launch [--install-dir <dir>]");
         Console.Out.WriteLine("  --uninstall --install-dir <dir>");
         Console.Out.WriteLine("  --self-test | --version | --help");
@@ -27,6 +28,9 @@ internal static class ConsoleCommands
         Console.Out.WriteLine($"Default install folder: {ProductInfo.DefaultInstallDirectory}");
         Console.Out.WriteLine("--sysconf: optional Wii system settings (NAND /shared2/sys/SYSCONF) copied into the game's NAND.");
         Console.Out.WriteLine("Without it setup uses the one in your Dolphin user folder if there is one; the game also starts without.");
+        Console.Out.WriteLine("Every install and repair writes the SYSCONF again, replacing the one in the game's NAND.");
+        Console.Out.WriteLine($"--language: {SysconfLanguages.OptionValues}. When no SYSCONF file is given or found, setup writes one");
+        Console.Out.WriteLine("           with this system language, which the game starts in. Without either, the NAND keeps its own.");
         Console.Out.WriteLine("--keep-build-files: keep the translated source and build tools (Toolkit, BuildWorkspace) after the");
         Console.Out.WriteLine("game is compiled. By default they are removed and only game\\ (with game\\assets\\) stays installed.");
         return 0;
@@ -158,6 +162,7 @@ internal static class ConsoleCommands
                 GamePath = command.GamePath!,
                 InstallDirectory = installDirectory,
                 SysconfPath = command.SysconfPath,
+                SysconfLanguage = command.SysconfLanguage,
                 Portable = command.Portable,
                 KeepBuildFiles = command.KeepBuildFiles ?? false
             }, cancellationToken);
@@ -216,7 +221,8 @@ internal static class ConsoleCommands
 
     /// <summary>
     /// Brings an existing installation up to date without the disc: rebuilds the game when its toolkit or inputs
-    /// moved, republishes copied runtime assets, and seeds a missing SYSCONF. The final inspection is authoritative,
+    /// moved, republishes copied runtime assets, and installs the SYSCONF again, replacing the one in the NAND
+    /// (SysconfSeed.EnsureSeeded). The final inspection is authoritative,
     /// so success is reported only when the game is current.
     /// </summary>
     public static async Task<int> RepairProducts(CommandLine command, CancellationToken cancellationToken = default)
@@ -227,7 +233,7 @@ internal static class ConsoleCommands
         var installDirectory = Path.GetFullPath(command.InstallDirectory!);
         try
         {
-            await RepairAsync(installDirectory, command.SysconfPath, reporter, cancellationToken);
+            await RepairAsync(installDirectory, command.SysconfPath, reporter, cancellationToken, command.SysconfLanguage);
             ndjson?.Success(installDirectory);
             return 0;
         }
@@ -244,7 +250,7 @@ internal static class ConsoleCommands
     }
 
     internal static async Task RepairAsync(string installDirectory, string? sysconfPath, IInstallReporter reporter,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, SysconfLanguage? sysconfLanguage = null)
     {
         var installation = new Installation(installDirectory);
         if (!installation.IsPresent)
@@ -258,7 +264,7 @@ internal static class ConsoleCommands
         using var scratch = InstallScratchSpace.CreateInsideInstall(installDirectory, reporter);
         await service.RepairAsync(new ProductRepairService.ReconcileOptions { ScratchRoot = scratch.Root },
             cancellationToken);
-        SysconfSeed.EnsureSeeded(installDirectory, sysconfPath, reporter.Diagnostic);
+        SysconfSeed.EnsureSeeded(installDirectory, sysconfPath, reporter.Diagnostic, sysconfLanguage);
 
         var after = InspectProducts(installation);
         if (after.RebuildRequired)

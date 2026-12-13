@@ -65,6 +65,7 @@ internal static class SelfTests
         Test("Build progress step ids", TestBuildProgressSteps, failures);
         Test("Product icon from the save banner", TestProductIcon, failures);
         Test("SYSCONF seeding", TestSysconfSeed, failures);
+        Test("SYSCONF in a chosen language", TestSysconfLanguage, failures);
         Test("Product names match the runtime", TestProductNames, failures);
         foreach (var failure in failures) Console.Error.WriteLine("FAILED " + failure);
         Console.Out.WriteLine(failures.Count == 0
@@ -723,6 +724,14 @@ internal static class SelfTests
         Rejects("Repair without an installation", "--repair-products", "--progress-json");
         Rejects("--progress-json outside an install", "--launch", "--progress-json");
         Rejects("--sysconf with a product check", "--check-products", "--sysconf", "S");
+        if (CommandLine.Parse(["--silent", "--game", "game.iso", "--language", "fr"]).SysconfLanguage !=
+                SysconfLanguage.French ||
+            CommandLine.Parse(["--repair-products", "--install-dir", "C:\\Games\\OPUC", "--language", "Italian"])
+                .SysconfLanguage != SysconfLanguage.Italian ||
+            CommandLine.Parse(["--silent", "--game", "game.iso"]).SysconfLanguage is not null)
+            throw new Exception("--language did not parse.");
+        Rejects("--language with launch", "--launch", "--language", "fr");
+        Rejects("a language the game has no text for", "--silent", "--game", "game.iso", "--language", "nl");
         Rejects("--game with a launch", "--launch", "--game", "g.iso");
         Rejects("An install without a disc image", "--silent");
         Rejects("A value-less option", "--silent", "--game");
@@ -1871,8 +1880,54 @@ internal static class SelfTests
     }
 
     /// <summary>
-    /// The SYSCONF lands where the runtime opens its NAND, an existing one is never replaced, and anything that is
-    /// not a SYSCONF is refused.
+    /// The five languages parse from a code, a name or a menu number, and the created SYSCONF has the layout the
+    /// game's ParseConfBuf (802cadc0) accepts: SCv0, count, count + 1 rising offsets starting right after the table,
+    /// items inside the block and SCed at 0x3FFC.
+    /// </summary>
+    private static void TestSysconfLanguage()
+    {
+        foreach (var (text, expected) in new[]
+                 {
+                     ("en", SysconfLanguage.English), ("DE", SysconfLanguage.German), ("French", SysconfLanguage.French),
+                     ("4", SysconfLanguage.Spanish), (" it ", SysconfLanguage.Italian)
+                 })
+        {
+            if (!SysconfLanguages.TryParse(text, out var parsed) || parsed != expected)
+                throw new Exception($"'{text}' did not parse as {expected}.");
+        }
+        foreach (var text in new[] { "", "nl", "6", "0", "Japanese", null })
+        {
+            if (SysconfLanguages.TryParse(text, out _)) throw new Exception($"'{text}' parsed as a language.");
+        }
+        if (SysconfLanguages.All.Count != 5) throw new Exception("The setup does not offer exactly five languages.");
+
+        foreach (var choice in SysconfLanguages.All)
+        {
+            var block = SysconfFile.CreateDefault(choice.Language);
+            if (block.Length != SysconfSeed.SysconfLength || !block.AsSpan(0, 4).SequenceEqual("SCv0"u8) ||
+                !block.AsSpan(0x3FFC, 4).SequenceEqual("SCed"u8))
+                throw new Exception("The created SYSCONF is not one SCv0 ... SCed block.");
+            int count = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(block.AsSpan(4));
+            var previous = 6 + 2 * (count + 1);
+            if (System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(block.AsSpan(6)) != previous)
+                throw new Exception("The first item does not follow the offset table.");
+            for (var i = 1; i <= count; i++)
+            {
+                int offset = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(block.AsSpan(6 + 2 * i));
+                if (offset <= previous || offset >= 0x3FFC) throw new Exception("The item offsets do not rise inside the block.");
+                previous = offset;
+            }
+            if (!SysconfFile.TryReadByteItem(block, "IPL.LNG", out var value) || value != (byte)choice.Language ||
+                !SysconfFile.TryReadByteItem(block, "IPL.SND", out var sound) || sound != 1 ||
+                SysconfFile.TryReadByteItem(block, "IPL.NIK", out _))
+                throw new Exception($"The {choice.Name} SYSCONF items are wrong.");
+        }
+    }
+
+    /// <summary>
+    /// The SYSCONF lands where the runtime opens its NAND, every run replaces the one there (from a file, a Dolphin
+    /// folder or a chosen language), the NAND keeps its own only when there is nothing to install, and anything that
+    /// is not a SYSCONF is refused.
     /// </summary>
     private static void TestSysconfSeed()
     {
@@ -1908,13 +1963,13 @@ internal static class SelfTests
                 !File.ReadAllBytes(seeded).SequenceEqual(sysconf))
                 throw new Exception("The SYSCONF was not copied into the NAND.");
 
-            // The game writes its own settings into the NAND copy; a second install must keep them.
+            // Every install writes the SYSCONF again, replacing whatever the NAND copy holds.
             var modified = (byte[])sysconf.Clone();
             modified[100] = 0x43;
             File.WriteAllBytes(seeded, modified);
             SysconfSeed.EnsureSeeded(install, source, _ => { });
-            if (File.ReadAllBytes(seeded)[100] != 0x43)
-                throw new Exception("An existing NAND SYSCONF was overwritten.");
+            if (!File.ReadAllBytes(seeded).SequenceEqual(sysconf))
+                throw new Exception("A second install did not replace the NAND SYSCONF.");
 
             // Without a source anywhere the SYSCONF is optional: a note, no file, no failure.
             var otherInstall = Path.Combine(root, "other", PortableRoot.InstallDirectoryName);
@@ -1930,6 +1985,31 @@ internal static class SelfTests
                     File.Exists(Path.Combine(SysconfSeed.ResolveNandRoot(otherInstall), SysconfSeed.NandRelativePath)))
                     throw new Exception("A missing SYSCONF was not treated as optional.");
 
+                // With a language and nothing to copy, setup creates one in that language.
+                var languageInstall = Path.Combine(root, "language", PortableRoot.InstallDirectoryName);
+                PortableRoot.Create(Path.Combine(root, "language"));
+                Directory.CreateDirectory(languageInstall);
+                if (!SysconfSeed.NeedsLanguageChoice(languageInstall))
+                    throw new Exception("An empty NAND with no Dolphin SYSCONF did not ask for a language.");
+                var created = SysconfSeed.EnsureSeeded(languageInstall, null, _ => { }, SysconfLanguage.French) ??
+                              throw new Exception("No SYSCONF was created for the chosen language.");
+                if (!SysconfSeed.IsValidSysconf(created) ||
+                    !SysconfFile.TryReadByteItem(File.ReadAllBytes(created), "IPL.LNG", out var createdLanguage) ||
+                    createdLanguage != (byte)SysconfLanguage.French)
+                    throw new Exception("The created SYSCONF does not carry the chosen language.");
+                // With still nothing to copy, the next run asks again and replaces it in the new language.
+                if (!SysconfSeed.NeedsLanguageChoice(languageInstall))
+                    throw new Exception("A NAND with a SYSCONF but no Dolphin one did not ask for a language again.");
+                SysconfSeed.EnsureSeeded(languageInstall, null, _ => { }, SysconfLanguage.German);
+                if (!SysconfFile.TryReadByteItem(File.ReadAllBytes(created), "IPL.LNG", out createdLanguage) ||
+                    createdLanguage != (byte)SysconfLanguage.German)
+                    throw new Exception("A run in another language did not replace the NAND SYSCONF.");
+                // Nothing to install at all (no file, no Dolphin, no language): the NAND keeps the SYSCONF it has.
+                if (SysconfSeed.EnsureSeeded(languageInstall, null, _ => { }) != created ||
+                    !SysconfFile.TryReadByteItem(File.ReadAllBytes(created), "IPL.LNG", out createdLanguage) ||
+                    createdLanguage != (byte)SysconfLanguage.German)
+                    throw new Exception("A run with nothing to install changed the NAND SYSCONF.");
+
                 // A Dolphin user folder that has one is found and copied.
                 var dolphinSysconf = Path.Combine(fakeDolphin, "Wii", SysconfSeed.NandRelativePath);
                 Directory.CreateDirectory(Path.GetDirectoryName(dolphinSysconf)!);
@@ -1938,6 +2018,11 @@ internal static class SelfTests
                     SysconfSeed.EnsureSeeded(otherInstall, null, _ => { }) is not { } fromDolphin ||
                     !File.ReadAllBytes(fromDolphin).SequenceEqual(sysconf))
                     throw new Exception("The SYSCONF in a Dolphin user folder was not found and seeded.");
+                // A Dolphin SYSCONF replaces the one in the NAND too, and wins over a language.
+                if (SysconfSeed.NeedsLanguageChoice(languageInstall) ||
+                    SysconfSeed.EnsureSeeded(languageInstall, null, _ => { }, SysconfLanguage.Italian) != created ||
+                    !File.ReadAllBytes(created).SequenceEqual(sysconf))
+                    throw new Exception("A Dolphin SYSCONF did not replace the NAND SYSCONF.");
             }
             finally
             {

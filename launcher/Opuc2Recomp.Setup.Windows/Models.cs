@@ -12,6 +12,13 @@ internal sealed class InstallOptions
     public string? SysconfPath { get; init; }
 
     /// <summary>
+    /// The system language of the SYSCONF setup writes when no SYSCONF file is given or found in a Dolphin user
+    /// folder; it replaces the one in the NAND. Null installs nothing in that case, so the NAND keeps its SYSCONF
+    /// (without one the game starts in English).
+    /// </summary>
+    public SysconfLanguage? SysconfLanguage { get; init; }
+
+    /// <summary>
     /// Establish a portable installation: the parent of <see cref="InstallDirectory"/> becomes the portable root, gets
     /// the <c>portable.txt</c> marker and a <c>UserData</c> directory, and all runtime user state stays inside it.
     /// </summary>

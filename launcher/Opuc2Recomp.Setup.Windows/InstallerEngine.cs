@@ -46,13 +46,11 @@ internal sealed class InstallerEngine
         var header = await InputValidation.ReadDiscHeaderAsync(nodTool, options.GamePath, cancellationToken);
         var release = InputValidation.EnsureCompatibleDisc(header, manifest);
 
-        // An explicit SYSCONF is checked here, before hours of work. The NAND is only written after a successful
-        // publication; without any SYSCONF the game still boots (SysconfSeed).
+        // An explicit SYSCONF is checked here, before hours of work. The NAND SYSCONF is rewritten after every
+        // successful publication: from this file, else a Dolphin one, else the chosen language (SysconfSeed).
         var sysconfSource = options.SysconfPath is null ? null : Path.GetFullPath(options.SysconfPath);
         if (sysconfSource is not null && !SysconfSeed.IsValidSysconf(sysconfSource))
             throw new InvalidDataException(SysconfSeed.InvalidMessage(sysconfSource));
-        if (sysconfSource is null && !SysconfSeed.IsValidSysconf(PlannedSysconfPath(installDirectory, options.Portable)))
-            sysconfSource = SysconfSeed.FindDolphinSysconf();
 
         if (options.Portable)
         {
@@ -111,7 +109,7 @@ internal sealed class InstallerEngine
             PrepareMetadata(staging, manifest, BuildInstallState(existing.ReadInstallState(), installDirectory,
                 manifest, release, buildFilesRemoved: true));
             Publish(staging, installDirectory, [], cancellationToken, createShortcuts: firstInstall);
-            SeedSysconf(installDirectory, sysconfSource);
+            SeedSysconf(installDirectory, sysconfSource, options.SysconfLanguage);
             return;
         }
 
@@ -143,7 +141,7 @@ internal sealed class InstallerEngine
                 AddRuntimeAssetPublicationEntries(releaseEntries, staging, installDirectory,
                     candidateRuntimeAssetsFingerprint, remainingCancellation);
             Publish(staging, installDirectory, releaseEntries, remainingCancellation, createShortcuts: firstInstall);
-            SeedSysconf(installDirectory, sysconfSource);
+            SeedSysconf(installDirectory, sysconfSource, options.SysconfLanguage);
             if (!options.KeepBuildFiles) RemoveBuildFiles(existing, _reporter);
             return;
         }
@@ -160,7 +158,7 @@ internal sealed class InstallerEngine
 
         await PublishToolkitAndBuildAsync(existing, staging, workspace, manifest, release, previousState,
             stagedGameAssets, createShortcuts: firstInstall, cancellationToken: cancellationToken);
-        SeedSysconf(installDirectory, sysconfSource);
+        SeedSysconf(installDirectory, sysconfSource, options.SysconfLanguage);
         if (!options.KeepBuildFiles) RemoveBuildFiles(existing, _reporter);
     }
 
@@ -213,29 +211,17 @@ internal sealed class InstallerEngine
         reporter.Progress(InstallStages.Publish, "Installation complete.", 99);
     }
 
-    private void SeedSysconf(string installDirectory, string? source)
+    private void SeedSysconf(string installDirectory, string? source, SysconfLanguage? language)
     {
         try
         {
-            SysconfSeed.EnsureSeeded(installDirectory, source, _reporter.Diagnostic);
+            SysconfSeed.EnsureSeeded(installDirectory, source, _reporter.Diagnostic, language);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new IOException("The game was installed, but its NAND SYSCONF could not be written: " + ex.Message,
                 ex);
         }
-    }
-
-    /// <summary>
-    /// The SYSCONF an installation at <paramref name="installDirectory"/> will read once published. A portable root
-    /// does not exist yet during the preflight, so its NAND is derived from where it will be created.
-    /// </summary>
-    private static string PlannedSysconfPath(string installDirectory, bool portable)
-    {
-        var nandRoot = portable
-            ? Path.Combine(PortableRoot.UserDataDirectory(Path.GetDirectoryName(installDirectory)!), "NAND")
-            : SysconfSeed.ResolveNandRoot(installDirectory);
-        return Path.Combine(nandRoot, SysconfSeed.NandRelativePath);
     }
 
     internal static bool MustRefreshToolkit(bool sameToolkit, bool samePackageContent, bool nodToolPresent) =>
