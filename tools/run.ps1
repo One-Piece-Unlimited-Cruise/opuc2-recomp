@@ -30,8 +30,8 @@ if ($running) { Write-Error "$exeName is already running (pid $($running.Id -joi
 $userData = Join-Path $native 'UserData'
 New-Item -ItemType Directory -Force $userData, (Join-Path $userData 'nand') | Out-Null
 Set-Content -Encoding ascii (Join-Path $native 'portable.txt') 'One Piece: Unlimited Recompilation Episode 2 portable root (tools/run.ps1)'
-# OPUC's SC library runs translated and reads /shared2/sys/SYSCONF during OSInit (SCInit 802bca5c). Boot also works
-# without it (SCCheckStatus is HLE'd; checked 2026-11-23). Seed it from OPUC_SYSCONF or the local
+# OPUC's SC library runs translated and reads /shared2/sys/SYSCONF at boot (SCInit 802ca76c); its IPL.LNG picks the
+# game's language. Boot also works without it, in English (checked 2026-12-13). Seed it from OPUC_SYSCONF or the local
 # Dolphin NAND until the runtime can
 # generate one (STATUS.md).
 $sysconf = Join-Path $userData 'nand/shared2/sys/SYSCONF'

@@ -228,9 +228,14 @@ rechecked in Ghidra project `opuc2`.
   the PE MMIO register; VI IsInitialized / dimming flags are 32-bit in OPUC (upstream wrote 8-bit); SC game-region
   table has 5 entries (upstream assumed 4); NAND title id high is 0x00010000 (upstream 0x00010004).
 - Boot needs: IOS53 in low memory 0x80003140/0x80003188 (`system_bridge.cpp`) and maker `AF`. A NAND SYSCONF is optional
-  (checked 2026-11-23): without it `NANDOpen /shared2/sys/SYSCONF` fails and boot still reaches the save check, because
-  `SCCheckStatus` is HLE'd to return success (`runtime/src/hle/sc.cpp`). `run.ps1` and the setup (`launcher/`) seed one
-  from the local Dolphin NAND or `OPUC_SYSCONF` / `--sysconf` when available.
+  (checked 2026-12-13): without it `NANDOpen /shared2/sys/SYSCONF` fails and the game boots in English. With one, the
+  `SCCheckStatus` wrapper (`runtime/src/hle/sc.cpp`, ported from the UC1 recomp) drains the NAND callbacks and runs the
+  game's own SCCheckStatus 802ca80c, which parses the file (`ParseConfBuf` 802cadc0), so the system language applies.
+  SCCheckStatus is translated again, so a change to it needs `build.ps1 -Stage translate` (a native override had kept it
+  out of `generated/`: "no translation registered at 0x802ca80c"). Booting without one, the game now writes a SYSCONF
+  with only `BT.DINF` / `BT.CDIF` (no `IPL.LNG`, so the next boot stays English). `run.ps1` and the setup
+  (`launcher/`) seed one from the local Dolphin NAND or `OPUC_SYSCONF` / `--sysconf`; the setup otherwise asks for
+  the language and writes one (`SysconfFile.CreateDefault`).
 - Function starts: Ghidra's list + 3,273 data-pointer seeds (vtables, callback tables; fixpoint over owners) +
   305 code-constant seeds (`lis`/`addi` pairs). `bctr`, `blr`, tail-call `b` and prologues mark entries.
 - Engine coroutines: the context switch `803dfc94` is native (`hle/opuc/coroutine.cpp`); each coroutine is a host

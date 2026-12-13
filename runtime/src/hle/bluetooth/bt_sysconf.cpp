@@ -1,5 +1,5 @@
-// SYSCONF items behind the Wii Remote stack. The runtime never parses a
-// SYSCONF (SCCheckStatus is HLE'd), so these accessors serve the Bluetooth items
+// SYSCONF items behind the Wii Remote stack. The game's SC library parses the
+// NAND SYSCONF, but these accessors still serve the Bluetooth items
 // directly: BT.DINF registers the four virtual remotes of the emulated
 // controller, and the console settings come from Config.toml.
 
