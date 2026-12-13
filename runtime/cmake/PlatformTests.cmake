@@ -59,6 +59,10 @@ target_link_libraries(opuc_platform_paths_tests PRIVATE opuc_platform)
 target_compile_features(opuc_platform_paths_tests PRIVATE cxx_std_17)
 add_test(NAME opuc_platform_paths_tests COMMAND opuc_platform_paths_tests)
 
+add_executable(opuc_tutorial_text_tests "${MKW_TEST_RUNTIME_DIR}/tests/tutorial_text_tests.cpp")
+target_compile_features(opuc_tutorial_text_tests PRIVATE cxx_std_20)
+add_test(NAME opuc_tutorial_text_tests COMMAND opuc_tutorial_text_tests)
+
 add_executable(opuc_runtime_config_tests "${MKW_TEST_RUNTIME_DIR}/tests/runtime_config_tests.cpp")
 target_include_directories(opuc_runtime_config_tests PRIVATE
     "${MKW_TEST_RUNTIME_DIR}/include"

@@ -1,8 +1,9 @@
-// PC fishing (ported from the Play tab's play/fishing.js; not in the game): the controls the virtual Wii Remote
+﻿// PC fishing (ported from the Play tab's play/fishing.js; not in the game): the controls the virtual Wii Remote
 // (wiimote_opuc.cpp) sends while the player fishes, the assist HUD and the PC PlayGuide pictures
 // (fishing_pc.cpp, pc_pictures.cpp).
 #pragma once
 
+#include "abi_bridge.h"
 #include "fishing_motion.h"
 
 #include <vector>
@@ -37,5 +38,8 @@ struct DevSwitches {
     bool infiniteLineStrength = false;  // in the fight line HP never goes down and the line never snaps
 };
 DevSwitches& Dev();
+
+// Test helper OPUC_TEST_FISHING_MESSAGES=<numbers 0-7, or all>: the assist messages once on the INFORMATION list.
+void TestMessages(const CpuContext& c, const char* which);
 
 }  // namespace OpucFishing

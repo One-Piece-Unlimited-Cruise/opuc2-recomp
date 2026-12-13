@@ -10,14 +10,15 @@
 // recorded as geometry and skipped, everything else (the keyglyph.js glyphs) lands on a transparent layer. The page
 // also replays the recording next to the Play tab's own output, so the split can be checked by eye.
 import { AquaPack } from '/play/ui/aqua.js';
-import { PcArt } from '/play/ui/pcart.js';
+import { PcArt, keyedBackdrop } from '/play/ui/pcart.js';
 import { ACTIONS, keyLabel } from '/shared/web/input/controller.js';
 
 const bindings = Object.fromEntries(ACTIONS.map(a => [a.id, a.keys.slice()]));
 const pad = { bindings, label: id => keyLabel((bindings[id] || []).filter(Boolean)[0]) };
 const play = { debugFlags: {}, ctx: { pad } };
 
-// The pictures pcart.js SPECS lists (file → ids).
+// The pictures pcart.js SPECS lists (file → ids). 'En/' files exist once per language (Menu/{En,Fr,De,It,Es}/); the
+// others are language-free.
 const PICS = {
   'En/Tutorial.aar': [0xa00050, 0xa00051, 0xa00052, 0xa00053, 0xa00054, 0xa00055, 0xa00056, 0xa00057, 0xa00058, 0xa00059, 0xa0005a, 0xa0005b, 0xa0005c, 0xa0005d, 0xa0005e, 0xa0005f, 0xa00061],
   'En/PlayDispContent.aar': [0xa00490, 0xa00493, 0xa00494, 0xa00495, 0xa00497, 0xa00498],  // 97 / 98: RIUPAF icon_merry / icon_shark (serve.mjs UC2_SPECS)
@@ -39,26 +40,45 @@ const PICS = {
 
 const fetchBytes = async p => { const r = await fetch(`/files/${p}`); if (!r.ok) throw new Error(`${p}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); };
 
-// The split: drawImage / clearRect on a game picture's canvas are recorded per destination canvas.
-const rec = new Map();
+// The split: drawImage / clearRect on a game picture's canvas are recorded per destination canvas. What was drawn on a
+// canvas before its first such call (a help strip's generated backdrop) is the under layer: kept as pixels (no game
+// pixels: our own shapes) and cleared, so the rest is the glyph layer. A copy from pcart.js keyedBackdrop is recorded
+// as a keyed copy of the game picture (the runtime drops the same backdrop pixels).
+const rec = new Map(), under = new Map();
 const origDraw = CanvasRenderingContext2D.prototype.drawImage, origClear = CanvasRenderingContext2D.prototype.clearRect;
 let splitting = false;
 const mat = g => { const t = g.getTransform(); return [t.a, t.b, t.c, t.d, t.e, t.f]; };
 CanvasRenderingContext2D.prototype.drawImage = function (src, ...a) {
   if (!splitting || !src?.__game) return origDraw.call(this, src, ...a);
+  if (!rec.has(this.canvas)) {
+    under.set(this.canvas, this.getImageData(0, 0, this.canvas.width, this.canvas.height));
+    origClear.call(this, 0, 0, this.canvas.width, this.canvas.height);
+  }
   let sx = 0, sy = 0, sw = src.width, sh = src.height, dx, dy, dw, dh;
   if (a.length === 2) [dx, dy] = a, dw = sw, dh = sh;
   else if (a.length === 4) [dx, dy, dw, dh] = a;
   else [sx, sy, sw, sh, dx, dy, dw, dh] = a;
   const ops = rec.get(this.canvas) ?? []; rec.set(this.canvas, ops);
-  ops.push({ kind: 0, smooth: this.imageSmoothingEnabled, sx, sy, sw, sh, dx, dy, dw, dh, m: mat(this) });
+  ops.push({ kind: 0, smooth: this.imageSmoothingEnabled, keyed: !!src.__keyedFrom, sx, sy, sw, sh, dx, dy, dw, dh, m: mat(this) });
 };
 CanvasRenderingContext2D.prototype.clearRect = function (x, y, w, h) {
-  if (splitting) { const ops = rec.get(this.canvas) ?? []; rec.set(this.canvas, ops); ops.push({ kind: 1, smooth: false, sx: 0, sy: 0, sw: 0, sh: 0, dx: x, dy: y, dw: w, dh: h, m: mat(this) }); }
+  if (splitting) { const ops = rec.get(this.canvas) ?? []; rec.set(this.canvas, ops); ops.push({ kind: 1, smooth: false, keyed: false, sx: 0, sy: 0, sw: 0, sh: 0, dx: x, dy: y, dw: w, dh: h, m: mat(this) }); }
   return origClear.call(this, x, y, w, h);
 };
 
 const pixelsOf = c => c.getContext('2d').getImageData(0, 0, c.width, c.height);
+// The source picture's identity: FNV-1a 32 over its two CMPR layers as stored (the ALIG of a GACC picture, or the ALIG
+// inside an ALTX atlas: data at the u32 LE +0x1C, w / h u16 LE at +0x10 / +0x12, each layer (w+7&~7)*(h+7&~7)/2 bytes).
+// The runtime hashes the same bytes of the loaded image object (pc_pictures.cpp SourceHash) before it replays.
+function srcHash(pack, e40, e42) {
+  const all = pack.archive.data(e40 ?? e42), dv = new DataView(all.buffer, all.byteOffset, all.byteLength);
+  const alig = e40 ? all.subarray(dv.getUint32(8, false)) : all, av = new DataView(alig.buffer, alig.byteOffset, alig.byteLength);
+  const w = av.getUint16(0x10, true), h = av.getUint16(0x12, true), off = av.getUint32(0x1c, true);
+  const layer = ((w + 7) & ~7) * ((h + 7) & ~7) / 2;
+  let x = 0x811c9dc5;
+  for (let i = off; i < off + 2 * layer; i++) x = Math.imul(x ^ alig[i], 0x01000193) >>> 0;
+  return x >>> 0;
+}
 function crop(c) {
   const d = pixelsOf(c).data; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -69,37 +89,70 @@ function crop(c) {
 }
 const show = (label, ...cs) => { const r = document.createElement('div'); r.className = 'row'; r.append(label, ...cs.filter(Boolean)); document.getElementById('out').append(r); };
 
-const pics = [], survey = [];
-for (const [file, ids] of Object.entries(PICS)) {
+// The game languages in OpucLang::Lang order (hle/opuc/opuc_lang.h): bit i of a picture's lang mask.
+const LANGS = ['En', 'Fr', 'De', 'It', 'Es'];
+const pics = [], survey = [], review = new Map();  // review: id -> lang -> the replayed picture
+for (const [li, lang] of LANGS.entries())
+for (const [entry, ids] of Object.entries(PICS)) {
+  const shared = !entry.startsWith('En/');
+  if (shared && li) continue;  // a language-free pack: once, for every language
+  const file = shared ? entry : lang + entry.slice(2);
   const pack = await AquaPack.load(fetchBytes, `Menu/${file}`);
   for (const id of ids) {
     const raw = pack.rawImage(id), e40 = pack.entry(0x40, id), e42 = pack.entry(0x42, id);
     const head = (e => e ? [...pack.archive.data(e).subarray(0, 24)].map(b => b.toString(16).padStart(2, '0')).join('') : '')(e40 ?? e42);
-    survey.push({ file, id: id.toString(16), role: e40 ? 0x40 : e42 ? 0x42 : 0, w: raw?.w, h: raw?.h, frames: raw?.frames, head });
+    survey.push({ lang, file, id: id.toString(16), role: e40 ? 0x40 : e42 ? 0x42 : 0, w: raw?.w, h: raw?.h, frames: raw?.frames, head });
     if (!raw) continue;
     raw.canvas.__game = true;
     // The Play tab's own output (no split), then the split run on a fresh PcArt.
     const full = new PcArt(play).swap(pack, id, raw);
-    splitting = true; rec.clear();
+    splitting = true; rec.clear(); under.clear();
     const split = new PcArt(play).swap(pack, id, raw);
     splitting = false;
     if (!full || !split) { show(`${file} ${id.toString(16)}: no PC version`); continue; }
     const ops = rec.get(split.canvas) ?? [];
-    // Replay the recording under the glyph layer, as the runtime does.
+    // The under layer as a canvas (empty when nothing was drawn before the first game-picture call).
+    const und = document.createElement('canvas'); und.width = split.canvas.width; und.height = split.canvas.height;
+    if (under.has(split.canvas)) und.getContext('2d').putImageData(under.get(split.canvas), 0, 0);
+    // Replay as the runtime does: the under layer, the recording (a keyed copy from the keyed picture), the glyph layer.
     const re = document.createElement('canvas'); re.width = split.canvas.width; re.height = split.canvas.height;
     const g = re.getContext('2d');
+    origDraw.call(g, und, 0, 0);
     for (const o of ops) {
       g.save(); g.setTransform(...o.m); g.imageSmoothingEnabled = o.smooth;
-      if (o.kind === 0) origDraw.call(g, raw.canvas, o.sx, o.sy, o.sw, o.sh, o.dx, o.dy, o.dw, o.dh); else origClear.call(g, o.dx, o.dy, o.dw, o.dh);
+      if (o.kind === 0) origDraw.call(g, o.keyed ? keyedBackdrop(raw.canvas) : raw.canvas, o.sx, o.sy, o.sw, o.sh, o.dx, o.dy, o.dw, o.dh); else origClear.call(g, o.dx, o.dy, o.dw, o.dh);
       g.restore();
     }
     origDraw.call(g, split.canvas, 0, 0);
     const a = pixelsOf(full.canvas).data, b = pixelsOf(re).data; let diff = 0; for (let i = 0; i < a.length; i++) diff = Math.max(diff, Math.abs(a[i] - b[i]));
-    show(`${file} ${id.toString(16)} ops ${ops.length} maxdiff ${diff}`, full.canvas, re);
-    pics.push({ file: file.split('/').pop(), id, srcW: raw.canvas.width, srcH: raw.canvas.height, w: split.canvas.width, h: split.canvas.height, ops, glyph: crop(split.canvas), diff });
+    show(`${file} ${id.toString(16)} ops ${ops.length} maxdiff ${diff}`, raw.canvas, full.canvas, re);
+    if (!review.has(id)) review.set(id, {});
+    for (const l of shared ? LANGS : [lang]) review.get(id)[l] = re;
+    const hash = srcHash(pack, e40, e42);
+    pics.push({ hashes: shared ? [hash, hash, hash, hash, hash] : LANGS.map((_, k) => (k === li ? hash : 0)), langs: shared ? 31 : 1 << li, file: file.split('/').pop(), id, srcW: raw.canvas.width, srcH: raw.canvas.height, w: split.canvas.width, h: split.canvas.height, ops, under: crop(und), glyph: crop(split.canvas), diff });
   }
 }
+// One entry per distinct result: a picture that comes out the same in several languages (same source size, output,
+// operations and glyph layer) gets their bits in one mask.
+const merged = new Map();
+for (const p of pics) {
+  const key = JSON.stringify([p.id, p.srcW, p.srcH, p.w, p.h, p.ops, p.under, p.glyph]);
+  const m = merged.get(key);
+  if (m) { m.langs |= p.langs; p.hashes.forEach((h, k) => { if (h) m.hashes[k] = h; }); } else merged.set(key, { ...p, hashes: [...p.hashes] });
+}
+const out = [...merged.values()];
 await fetch('/survey', { method: 'POST', body: JSON.stringify(survey) });
-const res = await fetch('/out', { method: 'POST', body: JSON.stringify(pics) });
-document.getElementById('log').textContent = `posted ${pics.length} pictures: ${await res.text()}; max diff ${Math.max(...pics.map(p => p.diff))}`;
+const res = await fetch('/out', { method: 'POST', body: JSON.stringify(out) });
+// Review sheet: one row per picture, one column per language (the runtime's replay + glyph layer), at 2x.
+{
+  const S = 2, pad = 6, ids = [...review.keys()];
+  const colW = LANGS.map(l => Math.max(...ids.map(id => review.get(id)[l]?.width ?? 0)) * S + pad);
+  const rowH = ids.map(id => Math.max(...LANGS.map(l => review.get(id)[l]?.height ?? 0)) * S + pad);
+  const c = document.createElement('canvas'); c.width = colW.reduce((a, b) => a + b, 56); c.height = rowH.reduce((a, b) => a + b, 20);
+  const g = c.getContext('2d'); g.fillStyle = '#345'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false; g.fillStyle = '#fff'; g.font = '11px sans-serif';
+  let x = 56; LANGS.forEach((l, j) => { g.fillText(l, x, 13); x += colW[j]; });
+  let y = 20; ids.forEach((id, i) => { g.fillText(id.toString(16), 4, y + 12); let xx = 56; LANGS.forEach((l, j) => { const cv = review.get(id)[l]; if (cv) g.drawImage(cv, xx, y, cv.width * S, cv.height * S); xx += colW[j]; }); y += rowH[i]; });
+  c.id = 'review'; document.body.prepend(c);
+}
+document.getElementById('log').textContent = `posted ${out.length} pictures (${pics.length} before merging): ${await res.text()}; max diff ${Math.max(...pics.map(p => p.diff))}`;
 </script>

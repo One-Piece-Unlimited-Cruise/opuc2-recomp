@@ -3,10 +3,11 @@
 //  - PC button art (play/ui/pcart.js; [game] pc_button_art): every tutorial reminder and [icon:k] picture, check
 //    bubble, window A prompt and menu help strip that shows a Wii Remote / Nunchuk button is drawn again with the key
 //    bound to that action (vault entities/menus.md §8f lists them). tools/pcart_gen ran the Play tab's own PcArt on
-//    the disc pictures and recorded, per picture, the drawing operations that use the game picture (copies,
-//    stretches, mirrors, clears: geometry only) and a layer with only the keyglyph.js glyphs (pc_art.inc). Here the
-//    operations are replayed on the user's disc picture and the glyph layer is laid over it. A picture whose size
-//    differs from the one recorded (another language's pack) keeps the game's art. 48 are ALIGs and get a new
+//    the disc pictures of all five language packs (Menu/{En,Fr,De,It,Es}/) and recorded, per picture and language, the
+//    drawing operations that use the game picture (copies, stretches, mirrors, clears: geometry only) and a layer with
+//    only the keyglyph.js glyphs (pc_art.inc, one entry per distinct result with a language mask). Here the entry of
+//    the game's language (opuc_lang.h) is replayed on the user's disc picture and the glyph layer is laid over it. A
+//    picture other than the one recorded (its CMPR layers' hash and size, per language) keeps the game's art. 48 are ALIGs and get a new
 //    texture; the check bubbles 0xA00490 / 93 / 94 / 95 / 97 / 98 and the title's "PRESS (A)" 0xA10040 are single-frame
 //    ALTX atlases, so the atlas texture the game built keeps its frame table and gets the new image through SetImage.
 //    Added 2026-12-03: RIUPAF's icon_merry 0xA00497 "(A) Merry" and icon_shark 0xA00498 "(A) Shark" (recipes added by
@@ -18,8 +19,8 @@
 //
 // PC PlayGuide pictures (ported from the Play tab's play/ui/pcguide.js; not in the game). The fishing pictures
 // 0xA0049B-0xA0049E and the tool pictures 0xA0049A / 0xA0049F / 0xA004A0 (RIUPAF PlayDispContent.aar) show Wii Remote
-// buttons and motions; with [game] fishing_pc_guide on they are rebuilt with keyboard / mouse glyphs
-// (fishing_guide_image.h) when the game first loads them.
+// buttons and motions; with [game] fishing_pc_guide on they are rebuilt with keyboard / mouse glyphs and captions in
+// the game's language (fishing_guide_image.h, fishing_glyphs.inc) when the game first loads them.
 //
 // Hook: ALTexture::LoadById(id) 803d8c0c, the cache miss of ALTexture::GetById 803d8d9c (vault entities/menus.md
 // §8c1). Its ALIG branch is ALImage::LoadById 80353c78 -> texture factory *(r13-0x4A7C) vtbl+0x10 -> tex vtbl+0x2C
@@ -35,6 +36,8 @@
 #include "guest_function_imports.h"
 #include "gx_texel.h"
 #include "memory.h"
+#include "opuc_lang.h"
+#include "tutorial_text.h"
 #include "runtime_config.h"
 #include "runtime_log.h"
 
@@ -77,8 +80,16 @@ bool IsGuide(uint32_t id) { return id >= kGuideFirst && id <= kGuideLast; }
 // A transparent 8 x 8 picture for the assist HUD (fishing_pc.cpp: the gauges' HP / SP plate); no file has this id.
 constexpr uint32_t kBlankTex = 0xA0FFF0;
 
-// The game picture `id` as straight RGBA (cached: the archive is mounted for the whole adventure).
+// FNV-1a 32 of a picture's two CMPR layers as loaded: the identity pc_art.inc records per language (srcHash).
+uint32_t SourceHash(const std::vector<uint8_t>& bytes) {
+    uint32_t x = 0x811C9DC5u;
+    for (uint8_t b : bytes) x = (x ^ b) * 0x01000193u;
+    return x;
+}
+
+// The game picture `id` as straight RGBA (cached: the archive is mounted for the whole adventure), and its SourceHash.
 std::map<uint32_t, Image> g_raw;
+std::map<uint32_t, uint32_t> g_rawHash;
 const Image* Raw(const CpuContext& c, uint32_t id) {
     auto it = g_raw.find(id);
     if (it != g_raw.end()) return it->second.Empty() ? nullptr : &it->second;
@@ -92,6 +103,7 @@ const Image* Raw(const CpuContext& c, uint32_t id) {
     if (GuestPtr(px) && w > 0 && h > 0 && w <= 1024 && h <= 1024) {
         std::vector<uint8_t> bytes(layer * 2);
         for (size_t i = 0; i < bytes.size(); ++i) bytes[i] = Memory::Read8(px + static_cast<uint32_t>(i));
+        g_rawHash[id] = SourceHash(bytes);
         const std::vector<uint8_t> color = OpucGx::Decode(14, w, h, bytes.data());
         const std::vector<uint8_t> alpha = OpucGx::Decode(14, w, h, bytes.data() + layer);
         out = Image::Make(w, h);
@@ -118,6 +130,22 @@ OpucFishing::GlyphSprite Glyph(const char* name) {
     return {nullptr, 0, 0};
 }
 
+// The caption `key` in the game's language (fishing_glyphs.inc kCaptions, set in Cambria Bold by tools/fishing_glyphs).
+std::map<std::string, Image> g_captions;
+OpucFishing::CaptionSprite Caption(const char* key) {
+    const int lang = static_cast<int>(OpucLang::Game());
+    for (const CaptionImg& ci : kCaptions) {
+        if (ci.lang != lang || std::string(ci.key) != key) continue;
+        Image& im = g_captions[key];
+        if (im.Empty()) {
+            im = Image::Make(ci.w, ci.h);
+            std::copy_n(ci.rgba, static_cast<size_t>(ci.w) * ci.h * 4, im.rgba.data());
+        }
+        return {&im, ci.y, ci.lines};
+    }
+    return {nullptr, 0, 1};
+}
+
 std::map<uint32_t, Image> g_built;
 
 // The PC picture for `id`, built once from the game's pictures.
@@ -125,10 +153,8 @@ const Image* Built(const CpuContext& c, uint32_t id) {
     auto it = g_built.find(id);
     if (it != g_built.end()) return it->second.Empty() ? nullptr : &it->second;
     auto raw = [&](uint32_t i) { return Raw(c, i); };
-    static std::unique_ptr<OpucFishing::CaptionFont> font;
-    if (!font) font = std::make_unique<OpucFishing::CaptionFont>(raw);
     Image& img = g_built[id];
-    img = OpucFishing::BuildGuide(id, raw, *font, Glyph);
+    img = OpucFishing::BuildGuide(id, raw, Glyph, Caption);
     // GX keeps RGBA8 in 4 x 4 tiles and the GC32 image buffer holds w * h texels: pad to whole tiles with
     // transparent rows (the PICT hangs from its top edge, so they add nothing visible).
     if (!img.Empty() && ((img.w | img.h) & 3)) {
@@ -137,22 +163,34 @@ const Image* Built(const CpuContext& c, uint32_t id) {
         img = std::move(padded);
     }
     RT_LOG(RT_TAG_HLE) << "[opuc] fishing: PC PlayGuide 0x" << std::hex << id << std::dec << " " << img.w << "x" << img.h
-                       << (font->Ok() ? "" : " (no caption font)") << std::endl;
+                       << " (language " << static_cast<int>(OpucLang::Game()) << ")" << std::endl;
     return img.Empty() ? nullptr : &img;
 }
 
 // ---- PC button art ----
 
+// The entry made from the game language's own picture (pc_art.inc holds one per distinct result, langs = the
+// OpucLang::Lang bits it serves).
 const PcArtPic* FindArt(uint32_t id) {
-    for (const PcArtPic& p : kPcArtPics) if (p.id == id) return &p;
+    const unsigned bit = 1u << static_cast<int>(OpucLang::Game());
+    for (const PcArtPic& p : kPcArtPics) if (p.id == id && (p.langs & bit)) return &p;
     return nullptr;
 }
 
-// The recorded canvas operations on the game picture: drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh) and
-// clearRect(dx, dy, dw, dh) under the 2D transform m (a, b, c, d, e, f), with the canvas's sampling (bilinear while
-// imageSmoothingEnabled, else nearest; sampling stays inside the source rectangle) and source-over compositing.
+// The under layer (a help strip's generated backdrop: pcart.js draws it before any game-picture call), then the
+// recorded canvas operations on the game picture: drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh) and clearRect(dx, dy,
+// dw, dh) under the 2D transform m (a, b, c, d, e, f), with the canvas's sampling (bilinear while imageSmoothingEnabled,
+// else nearest; sampling stays inside the source rectangle) and source-over compositing. A keyed drawImage copies a
+// strip's caption without its backdrop: source texels that are black (every channel below 24) with alpha up to 0xB8
+// count as transparent (pcart.js BACKDROP_KEY).
 Image ReplayArt(const PcArtPic& p, const Image& src) {
     Image out = Image::Make(p.w, p.h);
+    for (int y = 0; y < p.uh; ++y)
+        for (int x = 0; x < p.uw; ++x) {
+            const int tx = p.ux + x, ty = p.uy + y;
+            if (tx >= 0 && ty >= 0 && tx < out.w && ty < out.h) OpucFishing::BlendPixel(out.At(tx, ty), &p.under[(static_cast<size_t>(y) * p.uw + x) * 4]);
+        }
+    static const uint8_t kClear[4] = {0, 0, 0, 0};
     for (uint32_t k = 0; k < p.opCount; ++k) {
         const PcArtOp& o = p.ops[k];
         if (o.kind == 0 && o.dw == 0 && o.dh == 0) continue;  // the placeholder of a picture without operations
@@ -178,10 +216,12 @@ Image ReplayArt(const PcArtPic& p, const Image& src) {
                 const float sxf = o.sx + (ux - o.dx) * o.sw / o.dw, syf = o.sy + (uy - o.dy) * o.sh / o.dh;
                 const int sxl = static_cast<int>(std::floor(std::min(o.sx, o.sx + o.sw))), sxh = static_cast<int>(std::ceil(std::max(o.sx, o.sx + o.sw))) - 1;
                 const int syl = static_cast<int>(std::floor(std::min(o.sy, o.sy + o.sh))), syh = static_cast<int>(std::ceil(std::max(o.sy, o.sy + o.sh))) - 1;
-                auto texel = [&](int x, int y) {
+                auto texel = [&](int x, int y) -> const uint8_t* {
                     x = std::clamp(x, std::max(0, sxl), std::min(src.w - 1, sxh));
                     y = std::clamp(y, std::max(0, syl), std::min(src.h - 1, syh));
-                    return src.At(x, y);
+                    const uint8_t* t = src.At(x, y);
+                    if (o.keyed && t[0] < 24 && t[1] < 24 && t[2] < 24 && t[3] <= 0xB8) return kClear;
+                    return t;
                 };
                 uint8_t s4[4];
                 if (o.smooth) {
@@ -214,13 +254,14 @@ Image ReplayArt(const PcArtPic& p, const Image& src) {
 }
 
 // A 'GACC' image object (CMPR colour layer, then a CMPR layer whose grey is the alpha) as straight RGBA.
-bool DecodeGacc(uint32_t img, Image& out) {
+bool DecodeGacc(uint32_t img, Image& out, uint32_t& hash) {
     const int w = Memory::Read16(img + 8), h = Memory::Read16(img + 0xA);
     const uint32_t px = Memory::Read32(img + 0xC);
     if (!GuestPtr(px) || w <= 0 || h <= 0 || w > 1024 || h > 1024) return false;
     const size_t layer = OpucGx::ByteSize(14, w, h);
     std::vector<uint8_t> bytes(layer * 2);
     for (size_t i = 0; i < bytes.size(); ++i) bytes[i] = Memory::Read8(px + static_cast<uint32_t>(i));
+    hash = SourceHash(bytes);
     const std::vector<uint8_t> color = OpucGx::Decode(14, w, h, bytes.data());
     const std::vector<uint8_t> alpha = OpucGx::Decode(14, w, h, bytes.data() + layer);
     out = Image::Make(w, h);
@@ -232,13 +273,18 @@ bool DecodeGacc(uint32_t img, Image& out) {
 }
 
 std::map<uint32_t, Image> g_art;
-const Image* BuiltArt(const PcArtPic& p, const Image* src) {
+// The PC picture of entry p, replayed on src only if src is the very picture the entry was made from in the game's
+// language (srcHash of its CMPR layers, and its size); any other picture (a modified disc) keeps the game's art.
+const Image* BuiltArt(const PcArtPic& p, const Image* src, uint32_t srcHash) {
     auto it = g_art.find(p.id);
     if (it != g_art.end()) return it->second.Empty() ? nullptr : &it->second;
     Image& img = g_art[p.id];
-    if (src && src->w == p.srcW && src->h == p.srcH) img = ReplayArt(p, *src);
+    const uint32_t want = p.srcHash[static_cast<int>(OpucLang::Game())];
+    const bool same = src && src->w == p.srcW && src->h == p.srcH && srcHash == want;
+    if (same) img = ReplayArt(p, *src);
     RT_LOG(RT_TAG_HLE) << "[opuc] pc art: 0x" << std::hex << p.id << std::dec << " (" << p.file << ") "
-                       << (img.Empty() ? "kept the game's picture (size differs)" : std::to_string(img.w) + "x" + std::to_string(img.h)) << std::endl;
+                       << (same ? std::to_string(img.w) + "x" + std::to_string(img.h) : "kept the game's picture (not the one recorded)")
+                       << std::hex << " source 0x" << srcHash << std::dec << std::endl;
     return img.Empty() ? nullptr : &img;
 }
 
@@ -268,12 +314,13 @@ constexpr uint32_t kGaccVtable = 0x805E3750;  // ALImageHandlerGC::CreateByFourC
 void PatchAtlas(const CpuContext& c, uint32_t tex, const PcArtPic& p) {
     const uint32_t img = GuestPtr(tex) ? Memory::Read32(tex + 0x20) : 0;
     Image src;
-    if (!GuestPtr(img) || Memory::Read32(img + 4) != kGaccVtable || !DecodeGacc(img, src)) {
+    uint32_t hash = 0;
+    if (!GuestPtr(img) || Memory::Read32(img + 4) != kGaccVtable || !DecodeGacc(img, src, hash)) {
         RT_LOG(RT_TAG_HLE) << "[opuc] pc art: 0x" << std::hex << p.id << " atlas texture 0x" << tex << " image 0x" << img
                            << " vtable 0x" << (GuestPtr(img) ? Memory::Read32(img + 4) : 0) << std::dec << ": not a GACC image, kept" << std::endl;
         return;
     }
-    const Image* pic = BuiltArt(p, &src);
+    const Image* pic = BuiltArt(p, &src, hash);
     if (!pic) return;
     const uint32_t gc = MakeGc32(c, *pic);
     if (!gc) return;
@@ -285,17 +332,12 @@ void PatchAtlas(const CpuContext& c, uint32_t tex, const PcArtPic& p) {
 // ---- Tutorial texts (pcart.js TEXT) ----
 bool g_inTutorialLayout = false;
 
-// WinComText row 2 "[icon:6] [icon:6] (Hold): Dash": C C held is one held dodge key; row 4 "[icon:7]: Dodge": A + B
-// is the same key tapped.
+// The row copy reworded for the PC keys (tutorial_text.h), with the game language's tap word.
 void SwapTutorialText(uint32_t at) {
-    std::u16string s = OpucGuest::ReadWide(at, 255);
-    const std::u16string before = s;
-    auto replace = [&](std::u16string_view from, std::u16string_view to) {
-        const size_t i = s.find(from);
-        if (i != std::u16string::npos) s.replace(i, from.size(), to);
-    };
-    replace(u"[icon:6] [icon:6] (Hold)", u"[icon:6] (Hold)");
-    replace(u"[icon:7]:", u"[icon:7] (Tap):");
+    const std::u16string before = OpucGuest::ReadWide(at, 255);
+    const std::u16string s = OpucPcArt::RewordTutorial(before, OpucLang::Pick({OpucPcArt::kTapWord[0], OpucPcArt::kTapWord[1],
+                                                                               OpucPcArt::kTapWord[2], OpucPcArt::kTapWord[3],
+                                                                               OpucPcArt::kTapWord[4]}));
     if (s == before) return;
     OpucGuest::WriteWide(at, s.substr(0, 254));
     RT_LOG(RT_TAG_HLE) << "[opuc] pc art: tutorial text reworded for the PC keys" << std::endl;
@@ -333,7 +375,10 @@ extern "C" void OpucFishing_TextureLoadById(CpuContext* ctx) {
             return;
         }
         const Image* pic = nullptr;
-        try { pic = BuiltArt(*art, Raw(c, id)); } catch (...) { pic = nullptr; }
+        try {
+            const Image* src = Raw(c, id);
+            pic = BuiltArt(*art, src, g_rawHash.count(id) ? g_rawHash[id] : 0);
+        } catch (...) { pic = nullptr; }
         const uint32_t factory = GuestPtr(Memory::Read32(kTextureFactorySlot)) ? Memory::Read32(kTextureFactorySlot) : 0;
         const uint32_t gc = pic && factory ? MakeGc32(c, *pic) : 0;
         if (!gc) {

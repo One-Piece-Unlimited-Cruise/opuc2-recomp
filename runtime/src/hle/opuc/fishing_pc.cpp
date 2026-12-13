@@ -18,6 +18,7 @@
 #include "guest_call.h"
 #include "guest_function_imports.h"
 #include "memory.h"
+#include "opuc_lang.h"
 #include "runtime_config.h"
 #include "runtime_log.h"
 
@@ -623,6 +624,29 @@ struct Watch {
 
 constexpr uint32_t kYellow = 0xFFE08A, kRed = 0xFF9F9F;
 
+// The assist messages (Play tab fishing.js), in the game's language. kMsgNoReach names the line upgrade and the camp
+// menu as the game spells them (item_src row 171 on RIUPAF, UC1 169; WinComText row 21).
+enum Msg { kMsgNoReach, kMsgNoReachHint, kMsgTooWeak, kMsgSnapped, kMsgGround, kMsgNoFish, kMsgTooEarly, kMsgNothing, kMsgCount };
+const char16_t* MsgText(Msg m) {
+    switch (m) {
+        case kMsgNoReach:
+            return OpucLang::Pick({u"No fish here bites within this line", u"Aucun poisson ne mord à portée de cette ligne",
+                                   u"Hier beißt kein Fisch in Reichweite dieser Leine", u"Nessun pesce abbocca entro questa lenza",
+                                   u"Ningún pez pica al alcance de este sedal"});
+        case kMsgNoReachHint:
+            return OpucLang::Pick({u"(Fishing Line Upgrade at Development)", u"(Ligne - Amélioration 1 dans Inventer)",
+                                   u"(Angelleine-Upgrade bei Entwicklung)", u"(Potenziamento lenza in Costruzione)",
+                                   u"(Mejora de sedal en Desarrollo)"});
+        case kMsgTooWeak: return OpucLang::Pick({u"Too weak - no cast", u"Trop faible - pas de lancer", u"Zu schwach - kein Wurf", u"Troppo debole - nessun lancio", u"Demasiado débil - sin lanzamiento"});
+        case kMsgSnapped: return OpucLang::Pick({u"The line snapped - cast shorter", u"La ligne a cassé - lance moins loin", u"Die Leine ist gerissen - wirf kürzer", u"La lenza si è spezzata - lancia più corto", u"El sedal se rompió - lanza más corto"});
+        case kMsgGround: return OpucLang::Pick({u"The float landed on the ground", u"Le flotteur est tombé sur la terre ferme", u"Der Schwimmer ist an Land gelandet", u"Il galleggiante è finito a terra", u"El flotador cayó en tierra"});
+        case kMsgNoFish: return OpucLang::Pick({u"No fish here - cast somewhere else", u"Pas de poisson ici - lance ailleurs", u"Hier gibt es keine Fische - wirf woanders aus", u"Niente pesci qui - lancia altrove", u"Aquí no hay peces - lanza en otro sitio"});
+        case kMsgTooEarly: return OpucLang::Pick({u"Too early - that was a nibble", u"Trop tôt - ce n\u2019était qu\u2019une touche", u"Zu früh - das war nur ein Anknabbern", u"Troppo presto - era solo un assaggio", u"Demasiado pronto - solo era un mordisqueo"});
+        case kMsgNothing: return OpucLang::Pick({u"Nothing on the hook yet", u"Rien à l\u2019hameçon pour l\u2019instant", u"Noch nichts am Haken", u"Ancora niente all\u2019amo", u"Todavía no hay nada en el anzuelo"});
+        default: return u"";
+    }
+}
+
 // After the game's update: the assist messages, from what the state machine did this frame.
 void AfterUpdate(const CpuContext& c, uint32_t work) {
     const int state = static_cast<int>(Memory::Read32(work + 0x1C)), step = static_cast<int>(Memory::Read32(work + 0x24));
@@ -637,21 +661,25 @@ void AfterUpdate(const CpuContext& c, uint32_t work) {
         const auto bands = BiteBands(c, work);
         bool reach = false;
         for (auto& b : bands) reach |= b.first < line;
-        if (!bands.empty() && !reach) Inform(c, u"No fish here bite within this line (Fishing Line Upgrade at Development)", kRed);
+        if (!bands.empty() && !reach) {
+            Inform(c, MsgText(kMsgNoReach), kRed);
+            Inform(c, MsgText(kMsgNoReachHint), kRed);
+        }
         g_bands = bands;
     }
     const bool threw = RuntimeConfigFile::FishingRemoteInput(false) || g_frame - g.throwFrame < 60;
-    if (w.state == 0 && w.step == 3 && state == 0 && step == 1 && threw) Inform(c, u"Too weak - no cast", kYellow);
-    if (state == 2 && w.state != 2) Inform(c, u"The line snapped - cast shorter", kYellow);
+    if (w.state == 0 && w.step == 3 && state == 0 && step == 1 && threw) Inform(c, MsgText(kMsgTooWeak), kYellow);
+    if (state == 2 && w.state != 2) Inform(c, MsgText(kMsgSnapped), kYellow);
     // A flight that ends without the lure reaching the water (float state 2) came down on the ground: the game
     // reels it back (state 1 -> 0) with the float state going 3 -> 0 (seen in Fst away from a point).
-    if (w.state == 1 && state == 0 && !w.reachedWater) Inform(c, u"The float landed on the ground", kYellow);
+    if (w.state == 1 && state == 0 && !w.reachedWater) Inform(c, MsgText(kMsgGround), kYellow);
     if (state == 1 && floatState == 2) w.reachedWater = true;
     if (state != 1) w.reachedWater = (state == 3 || state == 4);
     if (state == 1 && floatState == 2 && w.floatState != 2 && static_cast<int32_t>(Memory::Read32(work + 0xE0)) < 0)
-        Inform(c, u"No fish here - cast somewhere else", kYellow);
+        Inform(c, MsgText(kMsgNoFish), kYellow);
     if (state == 3 && hookStep == 1 && w.hookStep != 1)
-        Inform(c, Memory::Read32(work + 0x98) == 1 ? u"Too early - that was a nibble" : u"Nothing on the hook yet", kYellow);
+        Inform(c, Memory::Read32(work + 0x98) == 1 ? MsgText(kMsgTooEarly)
+                                          : MsgText(kMsgNothing), kYellow);
     if (g.trace && state != w.state && GuestPtr(flt))
         RT_LOG(RT_TAG_HLE) << "[opuc] fishing float 0x" << std::hex << flt << ": " << Memory::Read32(flt) << " " << Memory::Read32(flt + 4) << " " << Memory::Read32(flt + 8) << " " << Memory::Read32(flt + 0xC) << std::dec << " spot " << static_cast<int32_t>(Memory::Read32(work + 0xE0)) << std::endl;
     {
@@ -668,6 +696,18 @@ void AfterUpdate(const CpuContext& c, uint32_t work) {
 }
 
 }  // namespace
+
+// Test helper OPUC_TEST_FISHING_MESSAGES (dev_menu.cpp, at the first pause close): the assist messages once, through
+// the same INFORMATION path, to check them on screen without a fishing session.
+void TestMessages(const CpuContext& c, const char* which) {
+    // which: message numbers (0-7, in Msg order), e.g. "0,1,2"; none = all. The list shows the newest four lines.
+    bool any = false;
+    for (const char* p = which; p && *p; ++p) any |= (*p >= '0' && *p <= '7');
+    for (int m = 0; m < kMsgCount; ++m) {
+        if (any && !std::strchr(which, '0' + m)) continue;
+        Inform(c, MsgText(static_cast<Msg>(m)), m <= kMsgNoReachHint ? kRed : kYellow);
+    }
+}
 }  // namespace OpucFishing
 
 namespace OpucFishing {

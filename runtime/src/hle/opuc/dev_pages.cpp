@@ -18,6 +18,7 @@
 #include "hle_stubs.h"
 #include "guest_function_imports.h"
 #include "memory.h"
+#include "opuc_lang.h"
 #include "runtime_log.h"
 
 #include <algorithm>
@@ -38,7 +39,7 @@ Row OnOff(std::u16string label, std::u16string desc, bool on, std::function<void
     Row r;
     r.label = std::move(label);
     r.desc = std::move(desc);
-    r.value = on ? u"ON" : u"OFF";
+    r.value = OpucLang::OnOff(on);
     r.rgb = on ? kOn : kOff;
     r.toggle = std::move(toggle);
     return r;
@@ -93,17 +94,23 @@ bool g_wasFreeze = false;
 
 std::vector<Row> GeneralRows(const CpuContext&) {
     std::vector<Row> rows;
-    rows.push_back(OnOff(u"Infinite HP", u"Your HP never goes down.", g_infiniteHp,
+    rows.push_back(OnOff(OpucLang::Pick({u"Infinite HP", u"PV infinis", u"Unendliche TP", u"PV infiniti", u"PS infinitos"}),
+                         OpucLang::Pick({u"Your HP never goes down.", u"Tes PV ne baissent jamais.", u"Deine TP sinken nie.", u"I tuoi PV non calano mai.", u"Tus PS nunca bajan."}), g_infiniteHp,
                          [](const CpuContext&) { g_infiniteHp = !g_infiniteHp; }));
-    rows.push_back(OnOff(u"Infinite SP", u"Your SP never goes down.", g_infiniteSp,
+    rows.push_back(OnOff(OpucLang::Pick({u"Infinite SP", u"PS infinis", u"Unendliche SP", u"PS infiniti", u"PE infinitos"}),
+                         OpucLang::Pick({u"Your SP never goes down.", u"Tes PS ne baissent jamais.", u"Deine SP sinken nie.", u"I tuoi PS non calano mai.", u"Tus PE nunca bajan."}), g_infiniteSp,
                          [](const CpuContext&) { g_infiniteSp = !g_infiniteSp; }));
-    rows.push_back(OnOff(u"Always Breakrush", u"Break Rush is always active.", g_alwaysBreakRush,
+    rows.push_back(OnOff(OpucLang::Pick({u"Always Breakrush", u"Furie permanente", u"Dauer-Kampfesrausch", u"Break Rush continuo", u"Furia permanente"}),
+                         OpucLang::Pick({u"Break Rush is always active.", u"La Furie est toujours active.", u"Der Kampfesrausch ist immer aktiv.", u"Il Break Rush è sempre attivo.", u"La Furia está siempre activa."}), g_alwaysBreakRush,
                          [](const CpuContext&) { g_alwaysBreakRush = !g_alwaysBreakRush; }));
-    rows.push_back(OnOff(u"No Knockdown", u"Attacks never knock you down.", g_noKnockdown,
+    rows.push_back(OnOff(OpucLang::Pick({u"No Knockdown", u"Pas de chute", u"Kein Niederschlag", u"Niente atterramenti", u"Sin derribos"}),
+                         OpucLang::Pick({u"Attacks never knock you down.", u"Les attaques ne te font jamais tomber.", u"Angriffe werfen dich nie zu Boden.", u"Gli attacchi non ti atterrano mai.", u"Los ataques nunca te derriban."}), g_noKnockdown,
                          [](const CpuContext&) { g_noKnockdown = !g_noKnockdown; }));
-    rows.push_back(OnOff(u"Instant Level Up", u"Skills need only 1 XP per level.", g_instantLevelUp,
+    rows.push_back(OnOff(OpucLang::Pick({u"Instant Level Up", u"Niveau instantané", u"Sofort-Level-Up", u"Livello istantaneo", u"Nivel instantáneo"}),
+                         OpucLang::Pick({u"Skills need only 1 XP per level.", u"1 point d\u2019expérience suffit par niveau de maîtrise.", u"Skills brauchen nur 1 EP pro Level.", u"Ogni livello di abilità richiede solo 1 punto esperienza.", u"Cada nivel de habilidad solo necesita 1 punto de experiencia."}), g_instantLevelUp,
                          [](const CpuContext&) { g_instantLevelUp = !g_instantLevelUp; }));
-    rows.push_back(OnOff(u"Freeze Enemies", u"Enemies stop where they are.", g_freeze,
+    rows.push_back(OnOff(OpucLang::Pick({u"Freeze Enemies", u"Geler les ennemis", u"Gegner einfrieren", u"Blocca nemici", u"Congelar enemigos"}),
+                         OpucLang::Pick({u"Enemies stop where they are.", u"Les ennemis restent immobiles.", u"Gegner bleiben stehen, wo sie sind.", u"I nemici si fermano dove sono.", u"Los enemigos se quedan quietos."}), g_freeze,
                          [](const CpuContext&) { g_freeze = !g_freeze; if (!g_freeze) Tick(); }));
     return rows;
 }
@@ -111,9 +118,11 @@ std::vector<Row> GeneralRows(const CpuContext&) {
 std::vector<Row> FishingRows(const CpuContext&) {
     OpucFishing::DevSwitches& d = OpucFishing::Dev();
     std::vector<Row> rows;
-    rows.push_back(OnOff(u"Max Line", u"Every fishing line has the longest length.", d.maxLine,
+    rows.push_back(OnOff(OpucLang::Pick({u"Max Line", u"Ligne maximale", u"Maximale Leine", u"Lenza massima", u"Sedal máximo"}),
+                         OpucLang::Pick({u"Every fishing line has the longest length.", u"Chaque ligne a la longueur maximale.", u"Jede Angelleine hat die größte Länge.", u"Ogni lenza ha la lunghezza massima.", u"Todo sedal tiene la longitud máxima."}), d.maxLine,
                          [](const CpuContext&) { auto& v = OpucFishing::Dev().maxLine; v = !v; }));
-    rows.push_back(OnOff(u"Infinite Line Strength", u"The line never breaks or weakens while you reel in a fish.",
+    rows.push_back(OnOff(OpucLang::Pick({u"Infinite Line Strength", u"Ligne incassable", u"Unzerreißbare Leine", u"Lenza indistruttibile", u"Sedal irrompible"}),
+                         OpucLang::Pick({u"The line never breaks or weakens while you reel in a fish.", u"La ligne ne casse ni ne faiblit quand tu ramènes un poisson.", u"Die Leine reißt nie und wird beim Einholen nicht schwächer.", u"La lenza non si spezza né si indebolisce mentre recuperi.", u"El sedal nunca se rompe ni se debilita al recoger un pez."}),
                          d.infiniteLineStrength,
                          [](const CpuContext&) { auto& v = OpucFishing::Dev().infiniteLineStrength; v = !v; }));
     return rows;
@@ -121,11 +130,15 @@ std::vector<Row> FishingRows(const CpuContext&) {
 
 std::vector<Row> CheatsRows(const CpuContext&) {
     std::vector<Row> rows;
-    rows.push_back(Open(u"General", u"HP, SP, Break Rush, knockdowns, skill levels and enemies.", u"A: switch", GeneralRows));
-    rows.push_back(Open(u"Fishing", u"Fishing line length and strength.", u"A: switch", FishingRows));
+    rows.push_back(Open(OpucLang::Pick({u"General", u"Général", u"Allgemein", u"Generale", u"General"}),
+                      OpucLang::Pick({u"HP, SP, Break Rush, knockdowns, skill levels and enemies.", u"PV, PS, Furie, chutes, niveaux de maîtrise et ennemis.", u"TP, SP, Kampfesrausch, Niederschläge, Skill-Level und Gegner.", u"PV, PS, Break Rush, atterramenti, livelli di abilità e nemici.", u"PS, PE, Furia, derribos, niveles de habilidad y enemigos."}),
+                      OpucLang::HelpSwitch(), GeneralRows));
+    rows.push_back(Open(OpucLang::Pick({u"Fishing", u"Pêche", u"Angeln", u"Pesca", u"Pesca"}),
+                      OpucLang::Pick({u"Fishing line length and strength.", u"Longueur et solidité de la ligne.", u"Länge und Stärke der Angelleine.", u"Lunghezza e resistenza della lenza.", u"Longitud y resistencia del sedal."}),
+                      OpucLang::HelpSwitch(), FishingRows));
     Row items;
-    items.label = u"Items";
-    items.desc = u"Add any item to your bag.";
+    items.label = OpucLang::Pick({u"Items", u"Objets", u"Items", u"Oggetti", u"Objetos"});  // SrcCodeText row 34
+    items.desc = OpucLang::Pick({u"Add any item to your bag.", u"Ajoute n\u2019importe quel objet à ton sac.", u"Füge deiner Item-Tasche beliebige Items hinzu.", u"Aggiungi qualsiasi oggetto alla borsa degli oggetti.", u"Añade cualquier objeto a tu bolsa de objetos."});
     items.items = true;
     rows.push_back(items);
     return rows;
@@ -134,9 +147,9 @@ std::vector<Row> CheatsRows(const CpuContext&) {
 std::vector<Row> DebugRows(const CpuContext&) {
     std::vector<Row> rows;
     Row r;
-    r.label = u"AI";
-    r.desc = u"Show what each enemy’s AI sees and decides.";
-    r.value = OpucAiView::Get().view ? u"ON" : u"OFF";
+    r.label = OpucLang::Pick({u"AI", u"IA", u"KI", u"IA", u"IA"});
+    r.desc = OpucLang::Pick({u"Show what each enemy\u2019s AI sees and decides.", u"Montre ce que l\u2019IA de chaque ennemi voit et décide.", u"Zeigt, was die KI jedes Gegners sieht und entscheidet.", u"Mostra cosa vede e decide l\u2019IA di ogni nemico.", u"Muestra lo que ve y decide la IA de cada enemigo."});
+    r.value = OpucLang::OnOff(OpucAiView::Get().view);
     r.rgb = OpucAiView::Get().view ? kOn : kOff;
     r.open = OpucAiView::AiPage;
     rows.push_back(r);
@@ -147,16 +160,16 @@ std::vector<Row> DebugRows(const CpuContext&) {
 
 std::shared_ptr<Page> CheatsPage() {
     auto p = std::make_shared<Page>();
-    p->title = u"Cheats";
-    p->help = u"A: open";
+    p->title = OpucLang::Pick({u"Cheats", u"Astuces", u"Cheats", u"Trucchi", u"Trucos"});
+    p->help = OpucLang::HelpOpen();
     p->rows = CheatsRows;
     return p;
 }
 
 std::shared_ptr<Page> DebugPage() {
     auto p = std::make_shared<Page>();
-    p->title = u"Debug";
-    p->help = u"A: open";
+    p->title = OpucLang::Pick({u"Debug", u"Débogage", u"Debug", u"Debug", u"Depuración"});
+    p->help = OpucLang::HelpOpen();
     p->rows = DebugRows;
     return p;
 }

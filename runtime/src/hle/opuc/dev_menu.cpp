@@ -39,11 +39,13 @@
 //                             browsing does not mark items seen.
 // Test switch: OPUC_DEV_MENU=0 / 1 overrides [game] dev_menu.
 #include "dev_pages.h"
+#include "fishing_pc.h"
 #include "hle_stubs.h"
 #include "abi_bridge.h"
 #include "guest_call.h"
 #include "guest_function_imports.h"
 #include "memory.h"
+#include "opuc_lang.h"
 #include "runtime_config.h"
 #include "runtime_log.h"
 
@@ -356,7 +358,10 @@ bool DevPageOpen() {
 // sub-layout or PauseMenuText row for them, so the label is printed in code and the TableText that clip carries is
 // answered in OpucDev_SetTableText.
 bool OurKind(uint32_t kind) { return kind == kCheatsKind || kind == kDebugKind; }
-const char16_t* KindLabel(uint32_t kind) { return kind == kCheatsKind ? u"Cheats" : u"Debug"; }
+const char16_t* KindLabel(uint32_t kind) {
+    return kind == kCheatsKind ? OpucLang::Pick({u"Cheats", u"Astuces", u"Cheats", u"Trucchi", u"Trucos"})
+                               : OpucLang::Pick({u"Debug", u"Débogage", u"Debug", u"Debug", u"Depuración"});
+}
 TopButton& ButtonOf(uint32_t kind) { return g_topButtons[kind - kCheatsKind]; }
 
 // One button, `index` rows below WBC6's empty next row (0 Cheats, 1 Debug). Returns the widget.
@@ -434,7 +439,8 @@ uint32_t CreateTopButton(const CpuContext& c, uint32_t content, uint32_t kind, u
     if (txtmHandle) SetLabel(c, txtm, txtmHandle, KindLabel(kind));
     ButtonOf(kind) = {w, txtmHandle};
     RT_LOG(RT_TAG_HLE) << "[opuc] dev menu: " << (kind == kCheatsKind ? "Cheats" : "Debug") << " button 0x" << std::hex
-                       << w << " label 0x" << txtm << " y " << std::dec << y << std::endl;
+                       << w << " label 0x" << txtm << " y " << std::dec << y << " game language "
+                       << Memory::Read32(Memory::Read32(OpucLang::kProjectPtr) + 0xC) << std::endl;
     return w;
 }
 
@@ -828,7 +834,7 @@ static void RefreshListRows(const CpuContext& c, uint32_t self) {
                 GiveOpenMotion(c, button, kSlateRowOpenClip);
                 st->faded[i] = false;
             }
-            SetTextHandle(c, nameHandle, r ? std::u16string_view(r->label) : std::u16string_view(u"None"));
+            SetTextHandle(c, nameHandle, r ? std::u16string_view(r->label) : std::u16string_view(OpucLang::Pick({u"None", u"Aucun", u"Keine", u"Nessuno", u"Ninguno"})));
             if (nameHandle) VCall(c, Memory::Read32(nameHandle), 0xE4, {1});
             VCall(c, button, 0xE4, {1});   // enabled again after a decision disabled it
             SetValueText(c, st->valu[i], r ? r->value : std::u16string(), r ? r->rgb : 0);
@@ -874,7 +880,7 @@ static void ShowListDetail(const CpuContext& c, uint32_t self, uint32_t visibleR
     if (!st || !expl) return;
     const uint32_t record = visibleRow + Memory::Read32(self + 0xD0);
     std::u16string text = record < st->rows.size() ? st->rows[record].desc : std::u16string();
-    if (text.empty()) text = st->rows.empty() ? u"None set yet." : st->page->help;
+    if (text.empty()) text = st->rows.empty() ? std::u16string(OpucLang::Pick({u"None set yet.", u"Rien pour l\u2019instant.", u"Noch nichts vorhanden.", u"Ancora niente.", u"Nada todavía."})) : st->page->help;
     std::u16string escaped;
     for (char16_t ch : WrapText(text, 50)) {
         if (ch == u'%') escaped.push_back(u'%');
@@ -1143,7 +1149,8 @@ extern "C" void OpucDev_NumSelectConstruct(CpuContext* ctx) {
         // r6 max, r7 min (the start value), r8 the count callback (OnDropCountChosen -> ours), r10 the wchar_t
         // text (printed with ALText::PrintfW).
         ctx->gpr[8] = kCountChosenCallback;
-        std::u16string text = u"Add how many?\n";
+        std::u16string text = OpucLang::Pick({u"Add how many?", u"Combien veux-tu en ajouter ?", u"Wie viele möchtest du hinzufügen?", u"Quanti ne vuoi aggiungere?", u"¿Cuántos quieres añadir?"});
+        text.push_back(u'\n');
         for (char16_t ch : ItemName(g_selectId)) {
             if (ch == u'%') text.push_back(u'%');
             text.push_back(ch);
@@ -1352,6 +1359,12 @@ extern "C" void OpucDev_OnPauseMenuClosed(CpuContext* ctx) {
     static bool sunnyOnce = false;
     if (!sunnyOnce && std::getenv("OPUC_TEST_SUNNY")) { sunnyOnce = true; g_sunnyPending = true; }
     TestWarp(c);
+    static bool messagesOnce = false;
+    if (!messagesOnce && std::getenv("OPUC_TEST_FISHING_MESSAGES")) {
+        messagesOnce = true;
+        OpucFishing::TestMessages(c, std::getenv("OPUC_TEST_FISHING_MESSAGES"));
+        RT_LOG(RT_TAG_HLE) << "[opuc] test: pushed the fishing assist messages" << std::endl;
+    }
     if (g_pending.empty()) return;
     const std::vector<PendingGrant> grants = std::move(g_pending);
     g_pending.clear();

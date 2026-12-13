@@ -1,7 +1,9 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>fishing glyph rows</title>
+<title>fishing glyph rows and captions</title>
+<style>body { background: #16807a; color: #fff; font: 12px sans-serif; } canvas { image-rendering: pixelated; margin: 2px 8px 2px 0; }</style>
 <pre id="log">rendering…</pre>
+<div id="out"></div>
 <script type="module">
 // The key rows of play/ui/pcguide.js build(), drawn alone (no panel, title or caption) at row top 0. The bindings are
 // the recompilation's fixed keyboard scheme (wiimote_opuc.cpp), the defaults of the Play tab's Fishing group:
@@ -40,7 +42,52 @@ function render(r) {
   return { name: r.name, x: x0, y: y0 - PAD, w, h, data: btoa(bin) };
 }
 
+// The captions of the PC PlayGuide pictures in each game language (OpucLang::Lang order), set in Cambria Bold, the
+// installed face closest to the game's baked captions (a heavy bracketed serif, white with a black outline; compared
+// on 0xA0049C "Release A Button / While Swinging": Cambria Bold 16 px spans 124 / 114 px against the game's 128 /
+// 119). Wording follows the game's own captions of these pictures where they say the same thing (Menu/{lang}/
+// PlayDispContent.aar 0xA0049A-0xA004A0), reworded where the PC control differs (release while the power bar charges,
+// hold the right button while swinging). A '\n' starts a second line. Keys: fishing_guide_image.h GuideRows.
+const LANGS = ['en', 'fr', 'de', 'it', 'es'];
+const CAPTIONS = {
+  en: { hold: 'Hold Button', release: 'Release Button\nWhile Charging', raise: 'Raise', reel: 'Reel in', control: 'Rod Control',
+        tool_hold: 'Hold Button\nWhile Swinging', swing: 'Swing', press: 'Press' },
+  fr: { hold: 'Maintenir le bouton', release: 'Relâcher le bouton\npendant la charge', raise: 'Relever', reel: 'Ramener',
+        control: 'Commandes', tool_hold: 'Maintenir le bouton\nen balançant', swing: 'Balancer', press: 'Appuyer' },
+  de: { hold: 'Knopf halten', release: 'Knopf loslassen\nbeim Aufladen', raise: 'Hochziehen', reel: 'Einholen',
+        control: 'Angelsteuerung', tool_hold: 'Knopf halten\nbeim Schwingen', swing: 'Schwingen', press: 'Drücken' },
+  it: { hold: 'Tieni premuto\nil pulsante', release: 'Rilascia il pulsante\ndurante la carica', raise: 'Solleva', reel: 'Avvolgi',
+        control: 'Controllo canna', tool_hold: 'Tieni premuto\ne fai oscillare', swing: 'Fai oscillare', press: 'Premi' },
+  es: { hold: 'Mantén el botón', release: 'Suelta el botón\nal cargar', raise: 'Levanta', reel: 'Recoge',
+        control: 'Control de caña', tool_hold: 'Mantén el botón\ny balancea', swing: 'Balancear', press: 'Pulsar' },
+};
+const FONT = 'bold 16px "Cambria"', LINE = 15, BASE = 24;  // BASE: the first baseline in the work canvas
+
+function caption(lang, key, text) {
+  const lines = text.split('\n'), c = document.createElement('canvas'); c.width = 220; c.height = BASE + LINE * lines.length + 12;
+  const g = c.getContext('2d'); g.font = FONT; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+  lines.forEach((t, i) => {
+    const y = BASE + i * LINE;
+    g.lineWidth = 4.5; g.strokeStyle = '#000'; g.strokeText(t, c.width / 2, y);
+    const gr = g.createLinearGradient(0, y - 11, 0, y + 1); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#d6e4e4');
+    g.fillStyle = gr; g.fillText(t, c.width / 2, y);
+  });
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (let yy = 0; yy < c.height; yy++) for (let xx = 0; xx < c.width; xx++) if (d[(yy * c.width + xx) * 4 + 3]) { x0 = Math.min(x0, xx); x1 = Math.max(x1, xx); y0 = Math.min(y0, yy); y1 = Math.max(y1, yy); }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, px = g.getImageData(x0, y0, w, h).data;
+  let bin = ''; for (let i = 0; i < px.length; i++) bin += String.fromCharCode(px[i]);
+  const show = document.createElement('canvas'); show.width = w; show.height = h; show.getContext('2d').putImageData(g.getImageData(x0, y0, w, h), 0, 0);
+  show.style.width = w * 3 + 'px'; show.title = lang + ' ' + key; document.getElementById('out').append(show);
+  // y: the crop top relative to the first line's baseline; lines: how many.
+  return { lang: LANGS.indexOf(lang), key, w, h, y: y0 - BASE, lines: lines.length, data: btoa(bin) };
+}
+
+await document.fonts.load(FONT);
+if (!document.fonts.check(FONT)) throw new Error('Cambria is not installed');
 const rows = ROWS.map(render);
-const res = await fetch('/out', { method: 'POST', body: JSON.stringify(rows) });
-document.getElementById('log').textContent = `posted ${rows.length} rows: ${await res.text()}\n` + rows.map(r => `${r.name} ${r.x},${r.y} ${r.w}x${r.h}`).join('\n');
+const captions = LANGS.flatMap(l => Object.entries(CAPTIONS[l]).map(([k, t]) => caption(l, k, t)));
+const res = await fetch('/out', { method: 'POST', body: JSON.stringify({ rows, captions }) });
+document.getElementById('log').textContent = `posted ${rows.length} rows, ${captions.length} captions: ${await res.text()}\n` +
+  rows.map(r => `${r.name} ${r.x},${r.y} ${r.w}x${r.h}`).join('\n') + '\n' + captions.map(c => `${LANGS[c.lang]} ${c.key} ${c.w}x${c.h} y ${c.y}`).join('\n');
 </script>
