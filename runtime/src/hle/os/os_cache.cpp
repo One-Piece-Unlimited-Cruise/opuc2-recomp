@@ -64,7 +64,8 @@ void DcRangeOp(const char* label, uint32_t addr, uint32_t length)
         return;
     }
 
-    GxNotifyGuestRamDmaWrite(range.start, range.size);
+    // Flush / store / invalidate change no guest bytes (see GxNotifyGuestRamCacheMaintenance).
+    GxNotifyGuestRamCacheMaintenance(range.start, range.size);
 }
 } // namespace
 

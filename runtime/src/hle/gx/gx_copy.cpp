@@ -21,6 +21,8 @@ namespace {
 std::mutex g_efbCopyDestinationsMutex;
 std::map<uint32_t, uint32_t> g_efbCopyDestinations;
 uint32_t g_largestEfbCopyDestination = 0;
+// GX frame (g_gxFrameCount, bumped by GXCopyDisp) of the latest copy to each destination.
+std::map<uint32_t, int> g_efbCopyFrame;
 
 // How many destinations touch each 64 KiB bucket of guest RAM. Nearly every DCStoreRange misses all
 // destinations, and an empty bucket answers that without walking the map.
@@ -67,11 +69,12 @@ void RememberEfbCopyDestination(uint32_t addr, uint32_t size) {
     // the only map interval that could overlap instead of walking every copy
     // destination on every DCStoreRange.
     g_largestEfbCopyDestination = std::max(g_largestEfbCopyDestination, size);
+    g_efbCopyFrame[canonical] = g_gxFrameCount;
 }
 
 } // namespace
 
-void InvalidateEfbCopyDestinationsForRange(uint32_t addr, uint32_t size) {
+void InvalidateEfbCopyDestinationsForRange(uint32_t addr, uint32_t size, int keepCopiesOfFrame) {
     if (size == 0) {
         return;
     }
@@ -94,7 +97,16 @@ void InvalidateEfbCopyDestinationsForRange(uint32_t addr, uint32_t size) {
                 ++it;
                 continue;
             }
+            if (keepCopiesOfFrame >= 0) {
+                const auto frameIt = g_efbCopyFrame.find(it->first);
+                if (frameIt != g_efbCopyFrame.end() && frameIt->second == keepCopiesOfFrame) {
+                    // Cache maintenance over a copy made this frame: no CPU bytes changed, keep the GPU copy.
+                    ++it;
+                    continue;
+                }
+            }
             retired.push_back(it->first);
+            g_efbCopyFrame.erase(it->first);
             CountEfbCopyBucketsLocked(it->first, it->second, -1);
             it = g_efbCopyDestinations.erase(it);
         }
