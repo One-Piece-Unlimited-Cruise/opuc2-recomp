@@ -150,6 +150,7 @@ if(TARGET gx_fifo_tests)
     target_sources(gx_fifo_tests PRIVATE
         "${MKW_TEST_RUNTIME_DIR}/tests/gx_fifo_invalidation_tests.cpp"
         "${MKW_TEST_RUNTIME_DIR}/tests/gx_direct_draw_tests.cpp"
+        "${MKW_TEST_RUNTIME_DIR}/tests/guest_release_canonical.cpp"
         "${MKW_TEST_RUNTIME_DIR}/src/hle/gx/gx_fifo.cpp")
     target_include_directories(gx_fifo_tests PRIVATE
         "${MKW_AURORA_DIR}/tests" "${MKW_TEST_RUNTIME_DIR}/include"
@@ -175,11 +176,13 @@ if(TARGET gx_fifo_tests)
 
     add_executable(opuc_gx_texture_binding_tests
         "${MKW_TEST_RUNTIME_DIR}/tests/gx_texture_binding_tests.cpp"
+        "${MKW_TEST_RUNTIME_DIR}/tests/guest_release_canonical.cpp"
         "${MKW_AURORA_DIR}/tests/gx_test_stubs.cpp"
         ${_mkw_gx_encoder_sources})
     add_executable(opuc_gx_sync_tests
         "${MKW_TEST_RUNTIME_DIR}/tests/gx_worker_tests.cpp"
         "${MKW_TEST_RUNTIME_DIR}/tests/gx_copy_tests.cpp"
+        "${MKW_TEST_RUNTIME_DIR}/tests/guest_release_canonical.cpp"
         "${MKW_AURORA_DIR}/tests/gx_test_stubs.cpp"
         ${_mkw_gx_encoder_sources})
     target_compile_definitions(opuc_gx_sync_tests PRIVATE MKW_GX_COPY_TESTING=1)
@@ -197,7 +200,8 @@ if(TARGET gx_fifo_tests)
         set_tests_properties(${_mkw_gx_test} PROPERTIES TIMEOUT 120)
     endforeach()
 
-    add_executable(opuc_gx_dl_cache_tests "${MKW_TEST_RUNTIME_DIR}/tests/gx_dl_cache_tests.cpp")
+    add_executable(opuc_gx_dl_cache_tests "${MKW_TEST_RUNTIME_DIR}/tests/gx_dl_cache_tests.cpp"
+        "${MKW_TEST_RUNTIME_DIR}/tests/guest_release_canonical.cpp")
     target_include_directories(opuc_gx_dl_cache_tests PRIVATE
         "${MKW_TEST_RUNTIME_DIR}/include"
         "${MKW_TEST_RUNTIME_DIR}/third_party/toml11"
