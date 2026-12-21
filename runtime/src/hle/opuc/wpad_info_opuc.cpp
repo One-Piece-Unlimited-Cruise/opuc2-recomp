@@ -27,7 +27,7 @@
 #include <cstdlib>
 
 namespace {
-constexpr uint32_t kWpadGetInfoAsync = 0x802D1148u;
+const uint32_t kWpadGetInfoAsync = MKW_GADDR(802D1148);
 constexpr uint32_t kWpadInfoSize = 0x18u;
 constexpr uint8_t kBatteryFull = 4;
 
@@ -66,6 +66,6 @@ extern "C" void OpucWpad_BatteryIconOpen(CpuContext* ctx) {
     static const bool trace = std::getenv("OPUC_TRACE_INPUT") != nullptr;
     if (trace) RT_LOG(RT_TAG_HLE) << "[opuc] low-battery badge opened (AquaDesignerBatteryIcon::Open, lr=0x" << std::hex
                                   << ctx->lr << std::dec << ")" << std::endl;
-    GuestFunctions::NextTranslation(0x801A333Cu)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(801A333C))(ctx);
 }
 REGISTER_NATIVE_WRAPPER_AS(0x801A333C, OpucWpad_BatteryIconOpen, "OpucWpad_BatteryIconOpen");

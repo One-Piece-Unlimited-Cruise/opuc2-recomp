@@ -48,7 +48,7 @@ function render(r) {
 // 119). Wording follows the game's own captions of these pictures where they say the same thing (Menu/{lang}/
 // PlayDispContent.aar 0xA0049A-0xA004A0), reworded where the PC control differs (release while the power bar charges,
 // hold the right button while swinging). A '\n' starts a second line. Keys: fishing_guide_image.h GuideRows.
-const LANGS = ['en', 'fr', 'de', 'it', 'es'];
+const LANGS = ['en', 'fr', 'de', 'it', 'es', 'ja'];
 const CAPTIONS = {
   en: { hold: 'Hold Button', release: 'Release Button\nWhile Charging', raise: 'Raise', reel: 'Reel in', control: 'Rod Control',
         tool_hold: 'Hold Button\nWhile Swinging', swing: 'Swing', press: 'Press' },
@@ -60,12 +60,18 @@ const CAPTIONS = {
         control: 'Controllo canna', tool_hold: 'Tieni premuto\ne fai oscillare', swing: 'Fai oscillare', press: 'Premi' },
   es: { hold: 'Mantén el botón', release: 'Suelta el botón\nal cargar', raise: 'Levanta', reel: 'Recoge',
         control: 'Control de caña', tool_hold: 'Mantén el botón\ny balancea', swing: 'Balancear', press: 'Pulsar' },
+  // NTSC-J RIUJAF, in the words of its own captions (AquaDesigner/PlayDispContent.aar 0xA0049B-0xA004A1: ふる,
+  // 押さえる, ふりながら Aボタンを放す, ふり上げる, まきとり, サオそうさ, 押す), set in Yu Gothic Bold, the installed
+  // face closest to the game's heavy gothic.
+  ja: { hold: '押さえる', release: 'ためている間に\nボタンを放す', raise: 'ふり上げる', reel: 'まきとり',
+        control: 'サオそうさ', tool_hold: 'ボタンを押したまま\nふる', swing: 'ふる', press: '押す' },
 };
 const FONT = 'bold 16px "Cambria"', LINE = 15, BASE = 24;  // BASE: the first baseline in the work canvas
+const FONTS = { ja: 'bold 14px "Yu Gothic"' };  // per language, else FONT
 
 function caption(lang, key, text) {
   const lines = text.split('\n'), c = document.createElement('canvas'); c.width = 220; c.height = BASE + LINE * lines.length + 12;
-  const g = c.getContext('2d'); g.font = FONT; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+  const g = c.getContext('2d'); g.font = FONTS[lang] ?? FONT; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
   lines.forEach((t, i) => {
     const y = BASE + i * LINE;
     g.lineWidth = 4.5; g.strokeStyle = '#000'; g.strokeText(t, c.width / 2, y);
@@ -83,8 +89,10 @@ function caption(lang, key, text) {
   return { lang: LANGS.indexOf(lang), key, w, h, y: y0 - BASE, lines: lines.length, data: btoa(bin) };
 }
 
-await document.fonts.load(FONT);
-if (!document.fonts.check(FONT)) throw new Error('Cambria is not installed');
+for (const f of [FONT, ...Object.values(FONTS)]) {
+  await document.fonts.load(f, 'ボタンAa');
+  if (!document.fonts.check(f, 'ボタンAa')) throw new Error(`${f} is not installed`);
+}
 const rows = ROWS.map(render);
 const captions = LANGS.flatMap(l => Object.entries(CAPTIONS[l]).map(([k, t]) => caption(l, k, t)));
 const res = await fetch('/out', { method: 'POST', body: JSON.stringify({ rows, captions }) });

@@ -1,0 +1,15 @@
+{
+  "title": "OPUC2 NTSC-J (RIUJAF)",
+  "sdkRange": ["8026f9a8", "80305fdc"],
+  "fixed": {
+    "8000403c": "__start",
+    "800041a8": "__init_registers",
+    "80004238": "__init_data",
+    "80004338": "memcpy",
+    "80004388": "__fill_mem"
+  },
+  "notes": {
+    "sdkRange": "RIUJAF main.dol: 8026f9a8 PPCMfmsr (7c6000a6 4e800020), first function of base.a PPCArch.o, the counterpart of RIUPAF 802781c0; the span ends at 80305fdc, the counterpart (exact masked bytes, 306 instructions) of RIUPAF 80313834, the first C++ function after KPAD (tools/release-port.mjs).",
+    "fixed": "__start (DOL entry 8000403c, header 0xE0), __init_registers, __init_data, memcpy and __fill_mem are at the same addresses as in RIUPAF with identical masked bytes (tools/release-port.mjs exact pairs); __start calls 800041a8 at 8000403c and 80004238 at 80004054 as in RIUPAF."
+  }
+}

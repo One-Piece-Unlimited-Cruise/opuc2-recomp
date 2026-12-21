@@ -34,6 +34,7 @@
 #include "fishing_guide_image.h"
 #include "guest_call.h"
 #include "guest_function_imports.h"
+#include "game_text.h"
 #include "gx_texel.h"
 #include "memory.h"
 #include "opuc_lang.h"
@@ -54,15 +55,20 @@ namespace {
 #include "fishing_glyphs.inc"
 #include "pc_art.inc"
 
+// PC additions that patch the game's own menus, texts or fishing: registered only for releases they were written
+// for (recomp.yml runtime.disabled_features: pc_game_features). Restored at the end of the file (unity builds).
+#undef OPUC_NATIVE_GATE
+#define OPUC_NATIVE_GATE OPUC_RELEASE_FEATURE(pc_game_features)
+
 using OpucGuest::Call;
 using OpucFishing::Image;
 
-constexpr uint32_t kLoadById = 0x803D8C0C;
-constexpr uint32_t kImageLoadById = 0x80353C78;
-constexpr uint32_t kImageCreateByFourCc = 0x80353A58;
-constexpr uint32_t kShareListAdd = 0x803C8058;
-constexpr uint32_t kTextureShareList = 0x8068DDFC;
-constexpr uint32_t kTextureFactorySlot = 0x80698924;  // UC2 r13 - 0x4A3C (matcher 7/7 votes)
+const uint32_t kLoadById = MKW_GADDR(803D8C0C);
+const uint32_t kImageLoadById = MKW_GADDR(80353C78);
+const uint32_t kImageCreateByFourCc = MKW_GADDR(80353A58);
+const uint32_t kShareListAdd = MKW_GADDR(803C8058);
+const uint32_t kTextureShareList = MKW_GADDR(8068DDFC);
+const uint32_t kTextureFactorySlot = MKW_GADDR(80698924);  // UC2 r13 - 0x4A3C (matcher 7/7 votes)
 constexpr uint32_t kFourCcGacc = 0x43434147, kFourCcGc32 = 0x32334347;
 
 bool GuestPtr(uint32_t p) { return (p >= 0x80000000u && p < 0x81800000u) || (p >= 0x90000000u && p < 0x94000000u); }  // MEM1, MEM2
@@ -75,8 +81,19 @@ uint32_t VFunc(uint32_t obj, uint32_t off) { return Memory::Read32(Memory::Read3
 // 0xA0049F, guide_trap 0xA004A0 (AquaDesignerPlayGuide::Open 8019fccc: SetTextureById(PICT, 0xA0049A + i)). UC1 had
 // them at 0xA00498-0xA0049E; UC2 put the icon_merry / icon_shark atlases in front (0xA00497 / 0xA00498, icon_exit
 // now 0xA00499), so the UC1 range would rebuild two field icons and miss soujiki / trap.
-constexpr uint32_t kGuideFirst = 0xA0049A, kGuideLast = 0xA004A0;
-bool IsGuide(uint32_t id) { return id >= kGuideFirst && id <= kGuideLast; }
+// RIUJAF's AquaDesigner/PlayDispContent.aar has one more atlas, icon_open 0xA00492 (no button), so every picture from
+// RIUPAF's 0xA00492 on is one id higher there (the guides 0xA0049B-0xA004A1, icon_exit 0xA0049A); the other packs
+// keep RIUPAF's ids (Tutorial, Fishing, PlayStatus, SlateList, PauseMenu, ItemMenu, MissionWindow, Title; compared
+// by entry name 2026-12-21). The code names the pictures by their RIUPAF id.
+constexpr uint32_t kPlayDispShiftFirst = 0xA00492, kPlayDispLast = 0xA004B4;
+uint32_t ReleasePictureId(uint32_t palId) {
+    return !OpucText::Utf16() && palId >= kPlayDispShiftFirst && palId <= kPlayDispLast ? palId + 1 : palId;
+}
+uint32_t CanonicalPictureId(uint32_t id) {
+    return !OpucText::Utf16() && id > kPlayDispShiftFirst && id <= kPlayDispLast + 1 ? id - 1 : id;
+}
+constexpr uint32_t kGuideFirst = 0xA0049A, kGuideLast = 0xA004A0;  // RIUPAF ids
+bool IsGuide(uint32_t id) { const uint32_t pal = CanonicalPictureId(id); return pal >= kGuideFirst && pal <= kGuideLast; }
 // A transparent 8 x 8 picture for the assist HUD (fishing_pc.cpp: the gauges' HP / SP plate); no file has this id.
 constexpr uint32_t kBlankTex = 0xA0FFF0;
 
@@ -152,9 +169,9 @@ std::map<uint32_t, Image> g_built;
 const Image* Built(const CpuContext& c, uint32_t id) {
     auto it = g_built.find(id);
     if (it != g_built.end()) return it->second.Empty() ? nullptr : &it->second;
-    auto raw = [&](uint32_t i) { return Raw(c, i); };
+    auto raw = [&](uint32_t pal) { return Raw(c, ReleasePictureId(pal)); };
     Image& img = g_built[id];
-    img = OpucFishing::BuildGuide(id, raw, Glyph, Caption);
+    img = OpucFishing::BuildGuide(CanonicalPictureId(id), raw, Glyph, Caption);
     // GX keeps RGBA8 in 4 x 4 tiles and the GC32 image buffer holds w * h texels: pad to whole tiles with
     // transparent rows (the PICT hangs from its top edge, so they add nothing visible).
     if (!img.Empty() && ((img.w | img.h) & 3)) {
@@ -308,7 +325,7 @@ uint32_t MakeGc32(const CpuContext& c, const Image& pic) {
     return img;
 }
 
-constexpr uint32_t kGaccVtable = 0x805E3750;  // ALImageHandlerGC::CreateByFourCc's vtable for 'GACC' images
+const uint32_t kGaccVtable = MKW_GADDR(805E3750);  // ALImageHandlerGC::CreateByFourCc's vtable for 'GACC' images
 
 // An ALTX check bubble: the game built its atlas texture (frame table, centre pivot); give it the PC image.
 void PatchAtlas(const CpuContext& c, uint32_t tex, const PcArtPic& p) {
@@ -332,31 +349,37 @@ void PatchAtlas(const CpuContext& c, uint32_t tex, const PcArtPic& p) {
 // ---- Tutorial texts (pcart.js TEXT) ----
 bool g_inTutorialLayout = false;
 
-// The row copy reworded for the PC keys (tutorial_text.h), with the game language's tap word.
+// The row copy reworded for the PC keys (tutorial_text.h), with the game language's tap word. RIUJAF's row is a
+// Shift-JIS copy; the reworded row is at most 2 bytes per character longer (the tap word replaces one icon tag), within
+// the 0x100-byte row buffer of LayoutText.
 void SwapTutorialText(uint32_t at) {
-    const std::u16string before = OpucGuest::ReadWide(at, 255);
-    const std::u16string s = OpucPcArt::RewordTutorial(before, OpucLang::Pick({OpucPcArt::kTapWord[0], OpucPcArt::kTapWord[1],
-                                                                               OpucPcArt::kTapWord[2], OpucPcArt::kTapWord[3],
-                                                                               OpucPcArt::kTapWord[4]}));
+    const std::u16string before = OpucText::Read(at, OpucText::Utf16() ? 255 : 127);
+    const std::u16string_view tap = OpucPcArt::kTapWord[static_cast<int>(OpucLang::Game())];
+    const std::u16string s = OpucText::Utf16() ? OpucPcArt::RewordTutorial(before, tap) : OpucPcArt::RewordTutorialJa(before, tap);
     if (s == before) return;
-    OpucGuest::WriteWide(at, s.substr(0, 254));
+    std::u16string out = s.substr(0, 254);
+    while (!OpucText::Utf16() && !out.empty() && OpucText::ByteSize(out) > 0xFF) out.pop_back();
+    OpucText::Write(at, out);
     RT_LOG(RT_TAG_HLE) << "[opuc] pc art: tutorial text reworded for the PC keys" << std::endl;
 }
 
 }  // namespace
 
 // AquaDesignerTutorialWindow::LayoutText 8015d7f8 copies its WinComText row with wstr::Copy 802b3d7c before it
-// parses the [icon:k] tags; the copy is reworded while LayoutText runs.
+// parses the [icon:k] tags; the copy is reworded while LayoutText runs. RIUJAF has no wide copy: its LayoutText
+// 8015c490 copies the Shift-JIS row with the MSL strcpy 802a56a8 (RIUPAF 802ae468) into a 0x100-byte stack buffer, so
+// projects/opuc2-jp/address_overrides.tsv maps 802b3d7c there and this wrapper runs on every strcpy of RIUJAF (it acts
+// only while LayoutText runs).
 extern "C" void OpucPcArt_TutorialLayoutText(CpuContext* ctx) {
     g_inTutorialLayout = RuntimeConfigFile::PcButtonArt(true);
-    GuestFunctions::NextTranslation(0x8015D7F8)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(8015D7F8))(ctx);
     g_inTutorialLayout = false;
 }
 REGISTER_NATIVE_WRAPPER_AS(0x8015D7F8, OpucPcArt_TutorialLayoutText, "OpucPcArt_TutorialLayoutText");
 
 extern "C" void OpucPcArt_WstrCopy(CpuContext* ctx) {
     const uint32_t dst = ctx->gpr[3];
-    GuestFunctions::NextTranslation(0x802B3D7C)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(802B3D7C))(ctx);
     if (g_inTutorialLayout && GuestPtr(dst)) {
         g_inTutorialLayout = false;  // the row copy is the first one
         try { SwapTutorialText(dst); } catch (...) {}
@@ -369,7 +392,8 @@ extern "C" void OpucFishing_TextureLoadById(CpuContext* ctx) {
     if (const PcArtPic* art = RuntimeConfigFile::PcButtonArt(true) ? FindArt(id) : nullptr) {
         const CpuContext c = *ctx;
         // The ALTX atlases (the check bubbles, the title's "PRESS (A)" font_Abutton@1): the game's texture, a new image.
-        if ((id >= 0xA00490 && id <= 0xA00498) || id == 0xA10040) {
+        const uint32_t pal = CanonicalPictureId(id);
+        if ((pal >= 0xA00490 && pal <= 0xA00498) || id == 0xA10040) {
             GuestFunctions::NextTranslation(kLoadById)(ctx);
             try { PatchAtlas(c, ctx->gpr[3], *art); } catch (...) {}
             return;
@@ -426,3 +450,6 @@ extern "C" void OpucFishing_TextureLoadById(CpuContext* ctx) {
     ctx->gpr[3] = texObj;
 }
 REGISTER_NATIVE_WRAPPER_AS(0x803D8C0C, OpucFishing_TextureLoadById, "OpucFishing_TextureLoadById");
+
+#undef OPUC_NATIVE_GATE
+#define OPUC_NATIVE_GATE true

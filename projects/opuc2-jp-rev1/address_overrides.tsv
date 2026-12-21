@@ -1,0 +1,23 @@
+# Manual canonical (PAL RIUPAF) -> RIUJAF revision 1 rows for addresses tools/release-port.mjs cannot pair with certainty.
+# PAL<TAB>RELEASE|none<TAB>evidence. They win over the matcher; rerun `node tools/release-port.mjs --release opuc2-jp-rev1`.
+# Each row is the projects/opuc2-jp (RIUJAF revision 0) row carried to revision 1: functions through the revision 0 ->
+# revision 1 pairing (`node tools/release-port.mjs --canonical opuc2-jp --release opuc2-jp-rev1`, all exact masked-byte
+# pairs), strings by their bytes in the revision 1 main.dol, bss fields by the bss move (+0x380).
+8051D076	8050B2C2	string "AquaDesignerPauseMenu.cpp" (the allocation file name the pause menu passes to the global heap alloc); the only copy in the revision 1 DOL (revision 0 8050AF5A)
+8050F7C6	804FD9CA	string "WinDispInfo": the 7th of 14 pooled copies in all three DOLs (PAL 8050DDF4..80520445, revision 1 804FBF74..8050ED0D, same order; revision 0 804FD64A); FindMenuByName compares by content
+805F6630	8057CFF8	ItemDataManage (PAL 805F6628 = revision 1 8057CFF0, revision 0 8057CC70; bss +0x380) +0x8: the item_src row pointer
+805F6650	8057D018	ItemDataManage +0x28: rod_prm row count (rod_prm.bin is byte-identical in all three discs)
+805F6654	8057D01C	ItemDataManage +0x2C: rod_prm rows
+8051D467	8050B7B1	string "all_item_drop" that TryBeginDrop 80171904 passes to DebugFlag::IsEnabled; the only copy in the revision 1 DOL (revision 0 8050B449, which the matcher's field vote also missed there)
+8015D7F8	8015C814	AquaDesignerTutorialWindow::LayoutText: copies the WinComText row (strcpy 802A5A2C into a 0x100-byte stack buffer) and lays out the [icon:k] tags; 5 arguments (revision 0 8015C490, exact pair)
+802B3D7C	802A5A2C	the copy LayoutText makes of its text row: RIUPAF's UTF-16 wstr::Copy has no RIUJAF counterpart; RIUJAF copies the Shift-JIS row with the MSL strcpy (RIUPAF 802AE468; revision 0 802A56A8, exact pair)
+801719A4	80170780	AquaDesignerMenuItem::CreateItemList(self, layout, bag) (revision 0 801703FC, exact pair)
+801728AC	8017159C	AquaDesignerMenuItem::SetupHelpPrompts(self, a, b) (revision 0 80171218, exact pair)
+80172E58	80171904	AquaDesignerMenuItem::TryBeginDrop(self): calls DebugFlag::IsEnabled with "all_item_drop" 8050B7B1 (revision 0 80171580, exact pair)
+8017334C	80171DF8	AquaDesignerMenuItem::OnDropCountChosen(count, list) (revision 0 80171A74, exact pair)
+80174AC4	80173154	AquaDesignerMenuItem::SelectGetItem(self) (revision 0 80172DD0, exact pair)
+803D0618	none	ALText::SetTableText: no RIUJAF function; its only caller, the TableText property SetValue 803D5FFC, has it inline (revision 1 803C52A8)
+803D5FFC	803C52A8	TableText property SetValue(prop, textNode, value): sets the text inline through the narrow AddText vtable +0x64 (revision 0 803C4F28, exact pair)
+80312B70	80305CDC	KPADInit (revision 0 8030595C, exact pair)
+8031C228	8030E594	nw4r::snd::detail::ChannelVoiceCallbackFunc (revision 0 8030E214, exact pair)
+802AE468	none	MSL strcpy (revision 1 802A5A2C): left out because 802A5A2C is the counterpart the runtime needs for 802B3D7C (one release address per canonical address); the runtime names no strcpy of its own

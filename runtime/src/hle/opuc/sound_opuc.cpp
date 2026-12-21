@@ -23,7 +23,7 @@
 #include <cstdlib>
 
 namespace {
-constexpr uint32_t kRemoteSpeakerReady = 0x80697AC0;  // r13 - 0x58C0, u8
+const uint32_t kRemoteSpeakerReady = MKW_GADDR(80697AC0);  // r13 - 0x58C0, u8
 }
 
 extern "C" void OpucSe_SoundSeUpdate(CpuContext* ctx) {
@@ -31,7 +31,7 @@ extern "C" void OpucSe_SoundSeUpdate(CpuContext* ctx) {
         const char* v = std::getenv("OPUC_REMOTE_SPEAKER_READY");
         return !(v && v[0] == '0');
     }();
-    GuestFunctions::NextTranslation(0x801AE528)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(801AE528))(ctx);
     if (force && Memory::Read8(kRemoteSpeakerReady) == 0) {
         Memory::Write8(kRemoteSpeakerReady, 1);
         static bool logged = false;
@@ -46,7 +46,7 @@ REGISTER_NATIVE_WRAPPER_AS(0x801AE528, OpucSe_SoundSeUpdate, "OpucSe_SoundSeUpda
 extern "C" void OpucSe_SpawnVoice(CpuContext* ctx) {
     static const bool trace = std::getenv("OPUC_TRACE_SE") != nullptr;
     const uint32_t id = ctx->gpr[3], lr = ctx->lr, remote = ctx->gpr[8];
-    GuestFunctions::NextTranslation(0x801AFD80)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(801AFD80))(ctx);
     if (trace)
         RT_LOGF(RT_TAG_HLE, "[opuc] se start id %08X (sound %u)%s caller %08X -> %08X\n", id, id & 0xFFFFu,
                 remote ? " +remote" : "", lr, ctx->gpr[3]);

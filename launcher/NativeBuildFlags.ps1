@@ -100,7 +100,7 @@ function Get-OpucProjectPins([string]$ProjectFile) {
     dependency, since the file has a fixed hand-maintained shape.
     #>
     Assert-File $ProjectFile 'Translation project file'
-    $pins = [ordered]@{ GameId = ''; DolPath = ''; DolSha256 = ''; EntryPoint = '' }
+    $pins = [ordered]@{ GameId = ''; DolPath = ''; DolSha256 = ''; EntryPoint = ''; DiscRevision = '0' }
     $section = ''
     $inputKey = ''
     foreach ($raw in [IO.File]::ReadAllLines($ProjectFile)) {
@@ -110,6 +110,9 @@ function Get-OpucProjectPins([string]$ProjectFile) {
         if ($section -eq 'inputs' -and $line -match '^\s{2}([A-Za-z0-9_]+):\s*$') { $inputKey = $Matches[1]; continue }
         if ($section -eq 'project' -and $line -match '^\s*game_id:\s*(\S+)\s*$') {
             $pins.GameId = $Matches[1]
+        } elseif ($section -eq 'project' -and $line -match '^\s*disc_revision:\s*(\d+)\s*$') {
+            # The disc header's revision byte; releases with one game id (RIUJAF revision 0 / 1) differ by it.
+            $pins.DiscRevision = [string][int]$Matches[1]
         } elseif ($section -eq 'inputs' -and $inputKey -eq 'dol' -and
                   $line -match '^\s*sha256:\s*([0-9a-fA-F]{64})\s*$') {
             $pins.DolSha256 = $Matches[1].ToLowerInvariant()
@@ -159,7 +162,8 @@ function Set-OpucProjectDolPath([string]$ProjectFile, [string]$DolPath) {
 function Resolve-OpucProjectForAssets([string]$Workspace, [string]$AssetsDirectory) {
     <#
     The translation project pinned to the main.dol in AssetsDirectory. The only supported release
-    is the clean PAL RIUPAF disc; any other executable is refused before translation starts.
+    are the clean PAL RIUPAF and NTSC-J RIUJAF (revision 0 and 1) discs (one projects/*/recomp.yml each); any other executable is refused
+    before translation starts.
     #>
     $dolSha = Get-OpucFileSha256 (Join-Path $AssetsDirectory 'main.dol')
     foreach ($file in Get-ChildItem -LiteralPath (Join-Path $Workspace 'projects') -Filter 'recomp.yml' -Recurse -File) {
@@ -167,7 +171,7 @@ function Resolve-OpucProjectForAssets([string]$Workspace, [string]$AssetsDirecto
         if ($pins.DolSha256 -ne $dolSha) { continue }
         return [pscustomobject]@{ Path = $file.FullName; Pins = $pins }
     }
-    throw "main.dol (sha256 $dolSha) is not the supported clean One Piece Unlimited Cruise 2 release (PAL RIUPAF)."
+    throw "main.dol (sha256 $dolSha) is not the main.dol of a supported clean One Piece Unlimited Cruise 2 release (PAL RIUPAF, NTSC-J RIUJAF revision 0 or 1)."
 }
 
 function Invoke-Checked([string]$FilePath, [string[]]$Arguments, [string]$Description,

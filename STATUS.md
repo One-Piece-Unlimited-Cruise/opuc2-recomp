@@ -13,6 +13,58 @@ they are leads only until checked on RIUPAF.
 function matching (each row cites its match), and the guest addresses in `runtime/src/hle/opuc/` were rewritten to
 RIUPAF. The metrics block below is the first UC2 measurement.
 
+**Japanese release (2026-12-21).** `projects/opuc2-jp/` translates NTSC-J `RIUJAF` (main.dol 5,762,336 bytes, older RVL
+SDK). The runtime keeps naming guest addresses by their RIUPAF address: `tools/release-port.mjs --release opuc2-jp`
+writes `address_map.tsv` (RIUPAF → RIUJAF, 14,331 of 14,864 functions paired), the translator applies it to the
+registrations and emits it into `generated/RuntimeConfig.h`, and `MKW_GADDR` / the registration macros map at static
+init (`runtime/include/guest_abi/guest_region.h`, which also holds the per-release facts). The PC additions
+(`pc_game_features`: dev menu, dev pages, AI view, PC fishing, PC pictures) run on RIUJAF too since 2026-12-21
+(`runtime.disabled_features: []`): they write the game's text in the release's encoding (`hle/opuc/game_text.h`,
+Shift-JIS on RIUJAF, table `sjis_table.inc` from `tools/gen-sjis-table.mjs`), Japanese strings sit next to the five PAL
+languages (`opuc_lang.h` Lang::Ja), the RIUJAF menu functions come from `projects/opuc2-jp/address_overrides.tsv`, and
+`pc_art.inc` / `fishing_glyphs.inc` carry Japanese entries (both generators now read `data/extract_jp` too). Checked in
+a RIUJAF new game: the pause チート / デバッグ pages, the Items count window, Debug > AI with the AI view, and PC fishing
+(cast, guides, power bar, messages). Vault `entities/japanese-release.md` "PC game features on RIUJAF". Build and run
+one release at a time (both share `generated/` and `build/native`):
+
+```text
+powershell -File tools/build.ps1 -Stage translate -Project opuc2-jp   # then -Stage compile -Project opuc2-jp
+OPUC_INPUT_SCRIPT="SB@2:A,SB@6:UP,SB@7.5:A,SB@14:A,SB@18:A,SB@22:A,S1@2:A,S1@5:A,S1@8:A,S1@11:A,S1@14:A,S1@17:A,S1@20:A" powershell -File tools/run.ps1 -Seconds 150 -Project opuc2-jp
+```
+
+RIUJAF reaches the strap screen, save creation, the title (state 1), a new game (0xE, 3), the digest movie, the opening
+event and the first field battle at 60 FPS. `node tools/check-bindings.mjs --project opuc2-jp`: 306 bound, 105 skipped.
+Open: the JP PC additions (Shift-JIS text, JP menu code); an intermittent JP stall after "start adventure" (state 0xE,
+black screen, 4 of ~14 developer-build runs, 0 of 16 installed-build runs; wiki entities/japanese-release "Open").
+
+**Japanese disc revision 1 (2026-12-21).** A second RIUJAF pressing has disc header version 1 and its own main.dol
+(5,763,200 bytes; two game functions changed, addresses +0x380..0x384; 8 files fewer). `projects/opuc2-jp-rev1/`
+translates it (`project.disc_revision: 1`; `address_map.tsv` 23,994 rows from `tools/release-port.mjs`, the revision 0
+`address_overrides.tsv` rows carried over through `release-port.mjs --canonical opuc2-jp --release opuc2-jp-rev1`).
+Releases are keyed by game id + disc revision in the translator (`RuntimeConfig::DISC_REVISION`), the runtime
+(`guest_region.h` `kJpRev1`), the setup manifest (`DiscRevision`) and the shell scripts. Extract to
+`data/extract_jp_rev1/DATA` and use `-Project opuc2-jp-rev1` with the commands above. The rev1 build boots through save,
+title and new game to the opening event (states 9, 0xB, 8, 1, 0xE, 3); `check-bindings --project opuc2-jp-rev1`:
+411 ok, 1 skipped. Wiki entities/japanese-release "Revision 1".
+
+**Setup reads discs itself (2026-12-21).** nodtool is no longer bundled: `launcher/Opuc2Recomp.Setup.Common/Disc/` is
+a C# port of the parts of nod v2.0.0-alpha.10 the setup ran (`nodtool info` / `extract`): ISO/GCM (split), CISO, GCZ,
+WBFS (split), WIA/RVZ (none, bzip2, LZMA, LZMA2, Zstandard via .NET 11), Wii partition decryption, FST names through
+the WHATWG Shift-JIS table (`tools/gen-sjis-table.mjs` writes `Disc/SjisTable.g.cs` too) and the same output tree.
+Checked byte for byte against `nodtool extract` on the PAL, JP and JP rev 1 ISOs and JP rev 1 in every container
+format; self-test "Disc image reading" builds an encrypted disc in memory. The Windows setup is 1.16 MiB smaller
+(67,088,865 bytes); the Linux/macOS hosts got `disc-info` / `extract-disc` for `macos/extract-disc.command` (not run
+on Linux or macOS yet). `Opuc2Recomp.Setup.Common.Cli` (the nodtool fetcher) is gone. Open: FST names with Shift-JIS
+bytes (`sound/msn_ｌｓｔ_100.brstm` …, wiki entities/disc-layout) are matched against UTF-8 host names in
+`runtime/src/hle/storage/dvd.cpp`; whether those files open in game is unchecked.
+
+**NKit images (2026-12-21).** The setup also takes legacy Wii NKit images (`.nkit.iso`, `.nkit.gcz` with 16 KiB GCZ
+blocks): `Disc/DiscImage.cs` `RestoreNkitLayout` rebuilds the disc's FST offsets from NKit's encoded gap words (as
+Nanook/NKit `NKitAsIso.Wii.cs` does), clears the NKit markers, restores the header flags and writes `h3.bin` from the
+partition header NKit kept; junk-only files would be regenerated (none on the PAL, JP or JP rev 1 discs). The JP and JP
+rev 1 NKit images extract byte for byte like the clean discs (every file, `fst.bin`, `boot.bin`, `h3.bin` included);
+self-test "Disc image reading" covers a synthetic NKit image with a junk file.
+
 <!-- metrics:begin (tools/status.mjs) -->
 ```json
 {

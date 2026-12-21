@@ -14,6 +14,13 @@ public static class ProductIcon
 {
     public const string BaseName = "opuc2_recomp";
     public static readonly string TplRelativePath = Path.Combine("files", "memcard", "banner_ep2.en.tpl");
+
+    /// <summary>The NTSC-J (RIUJAF) disc has one save banner, <c>files/memcard/banner.tpl</c>, in the same layout.</summary>
+    public static readonly string JapaneseTplRelativePath = Path.Combine("files", "memcard", "banner.tpl");
+
+    /// <summary>The save banner of the release with <paramref name="gameId"/>.</summary>
+    public static string TplRelativePathFor(string? gameId) =>
+        ProductNames.IsJapaneseRelease(gameId) ? JapaneseTplRelativePath : TplRelativePath;
     private const uint TplMagic = 0x0020AF30;
     private const uint GxRgb5A3 = 5;
     private static readonly int[] IcoSizes = [16, 24, 32, 48, 64, 128, 256];
@@ -23,6 +30,8 @@ public static class ProductIcon
     public static string Generate(string dataRoot, string outputDirectory, int frame = 1)
     {
         var tplPath = Path.Combine(dataRoot, TplRelativePath);
+        if (!File.Exists(tplPath) && File.Exists(Path.Combine(dataRoot, JapaneseTplRelativePath)))
+            tplPath = Path.Combine(dataRoot, JapaneseTplRelativePath);
         if (!File.Exists(tplPath))
             throw new FileNotFoundException("The game's save banner (the product icon source) is missing.", tplPath);
         var (width, height, rgba) = ReadTpl(File.ReadAllBytes(tplPath), frame);

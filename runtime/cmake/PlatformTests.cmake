@@ -116,6 +116,7 @@ add_test(NAME opuc_host_file_tests COMMAND opuc_host_file_tests)
 
 add_executable(opuc_system_bridge_tests
     "${MKW_TEST_RUNTIME_DIR}/tests/system_bridge_tests.cpp"
+    "${MKW_TEST_RUNTIME_DIR}/tests/guest_release_canonical.cpp"
     "${MKW_TEST_RUNTIME_DIR}/src/system_bridge.cpp")
 target_include_directories(opuc_system_bridge_tests BEFORE PRIVATE
     "${MKW_TEST_RUNTIME_DIR}/tests/system_bridge_support"

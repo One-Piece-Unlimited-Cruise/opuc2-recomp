@@ -38,7 +38,8 @@ const PICS = {
   'En/MissionWindow.aar': [0xa000c0, 0xa000c1, 0xa000c2],
 };
 
-const fetchBytes = async p => { const r = await fetch(`/files/${p}`); if (!r.ok) throw new Error(`${p}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); };
+const fetchFrom = root => async p => { const r = await fetch(`/${root}/${p}`); if (!r.ok) throw new Error(`${p}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); };
+const fetchBytes = fetchFrom('files'), fetchJp = fetchFrom('files_jp');
 
 // The split: drawImage / clearRect on a game picture's canvas are recorded per destination canvas. What was drawn on a
 // canvas before its first such call (a help strip's generated backdrop) is the under layer: kept as pixels (no game
@@ -89,25 +90,40 @@ function crop(c) {
 }
 const show = (label, ...cs) => { const r = document.createElement('div'); r.className = 'row'; r.append(label, ...cs.filter(Boolean)); document.getElementById('out').append(r); };
 
-// The game languages in OpucLang::Lang order (hle/opuc/opuc_lang.h): bit i of a picture's lang mask.
-const LANGS = ['En', 'Fr', 'De', 'It', 'Es'];
+// The game languages in OpucLang::Lang order (hle/opuc/opuc_lang.h): bit i of a picture's lang mask. En-Es are the
+// language packs of the PAL disc (Menu/{lang}/, the language-free packs in Menu/); Ja is the NTSC-J disc RIUJAF, whose
+// one language keeps every pack in AquaDesigner/ (data/extract_jp, served as /files_jp/), with the same picture ids.
+const LANGS = ['En', 'Fr', 'De', 'It', 'Es', 'Ja'];
+const PAL_LANGS = LANGS.slice(0, 5);
 const pics = [], survey = [], review = new Map();  // review: id -> lang -> the replayed picture
 for (const [li, lang] of LANGS.entries())
 for (const [entry, ids] of Object.entries(PICS)) {
-  const shared = !entry.startsWith('En/');
-  if (shared && li) continue;  // a language-free pack: once, for every language
-  const file = shared ? entry : lang + entry.slice(2);
-  const pack = await AquaPack.load(fetchBytes, `Menu/${file}`);
-  for (const id of ids) {
+  const shared = !entry.startsWith('En/'), ja = lang === 'Ja';
+  if (shared && li && !ja) continue;  // a language-free PAL pack: once, for every PAL language
+  const file = ja ? entry.replace(/^En\//, '') : shared ? entry : lang + entry.slice(2);
+  const pack = await AquaPack.load(ja ? fetchJp : fetchBytes, ja ? `AquaDesigner/${file}` : `Menu/${file}`);
+  // RIUJAF numbers some packs' pictures differently (PlayDispContent.aar has icon_open at 0xA00492, so every later
+  // picture is the PAL id + 1): the JP picture is the one with the PAL picture's entry name, and it takes the PAL id's
+  // recipe (pcart.js SPECS are keyed by file and PAL id).
+  const palPack = ja ? await AquaPack.load(fetchBytes, `Menu/${entry}`) : null;
+  const isPic = e => e.role === 0x40 || e.role === 0x42;
+  const releaseId = specId => {
+    if (!ja) return specId;
+    const name = palPack.archive.entries.find(e => isPic(e) && e.id === specId)?.name;
+    return pack.archive.entries.find(e => isPic(e) && e.name === name)?.id;
+  };
+  for (const specId of ids) {
+    const id = releaseId(specId);
+    if (id === undefined) { show(`${file} ${specId.toString(16)}: no picture of that name in ${lang}`); continue; }
     const raw = pack.rawImage(id), e40 = pack.entry(0x40, id), e42 = pack.entry(0x42, id);
     const head = (e => e ? [...pack.archive.data(e).subarray(0, 24)].map(b => b.toString(16).padStart(2, '0')).join('') : '')(e40 ?? e42);
     survey.push({ lang, file, id: id.toString(16), role: e40 ? 0x40 : e42 ? 0x42 : 0, w: raw?.w, h: raw?.h, frames: raw?.frames, head });
     if (!raw) continue;
     raw.canvas.__game = true;
     // The Play tab's own output (no split), then the split run on a fresh PcArt.
-    const full = new PcArt(play).swap(pack, id, raw);
+    const full = new PcArt(play).swap(pack, specId, raw);
     splitting = true; rec.clear(); under.clear();
-    const split = new PcArt(play).swap(pack, id, raw);
+    const split = new PcArt(play).swap(pack, specId, raw);
     splitting = false;
     if (!full || !split) { show(`${file} ${id.toString(16)}: no PC version`); continue; }
     const ops = rec.get(split.canvas) ?? [];
@@ -126,10 +142,10 @@ for (const [entry, ids] of Object.entries(PICS)) {
     origDraw.call(g, split.canvas, 0, 0);
     const a = pixelsOf(full.canvas).data, b = pixelsOf(re).data; let diff = 0; for (let i = 0; i < a.length; i++) diff = Math.max(diff, Math.abs(a[i] - b[i]));
     show(`${file} ${id.toString(16)} ops ${ops.length} maxdiff ${diff}`, raw.canvas, full.canvas, re);
-    if (!review.has(id)) review.set(id, {});
-    for (const l of shared ? LANGS : [lang]) review.get(id)[l] = re;
+    if (!review.has(specId)) review.set(specId, {});
+    for (const l of shared && !ja ? PAL_LANGS : [lang]) review.get(specId)[l] = re;
     const hash = srcHash(pack, e40, e42);
-    pics.push({ hashes: shared ? [hash, hash, hash, hash, hash] : LANGS.map((_, k) => (k === li ? hash : 0)), langs: shared ? 31 : 1 << li, file: file.split('/').pop(), id, srcW: raw.canvas.width, srcH: raw.canvas.height, w: split.canvas.width, h: split.canvas.height, ops, under: crop(und), glyph: crop(split.canvas), diff });
+    pics.push({ hashes: LANGS.map((_, k) => ((shared && !ja ? k < 5 : k === li) ? hash : 0)), langs: shared && !ja ? 31 : 1 << li, file: file.split('/').pop(), id, srcW: raw.canvas.width, srcH: raw.canvas.height, w: split.canvas.width, h: split.canvas.height, ops, under: crop(und), glyph: crop(split.canvas), diff });
   }
 }
 // One entry per distinct result: a picture that comes out the same in several languages (same source size, output,

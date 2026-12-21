@@ -21,7 +21,7 @@ param(
 # Translates the user's own main.dol and compiles One Piece: Unlimited Recompilation Episode 2 with
 # the bundled toolchain. Run by the installed setup host (LocalBuildService.cs) against a
 # BuildWorkspace / Toolkit pair:
-#   BuildWorkspace\runtime, third_party\aurora, projects\opuc2\recomp.yml (inputs.dol.path =
+#   BuildWorkspace\runtime, third_party\aurora, projects\<release>\recomp.yml for every supported release (inputs.dol.path =
 #   Assets/main.dol), Assets\main.dol, Dependencies\, LocalBuild.ps1, NativeBuildFlags.ps1
 #   Toolkit\Translator\Translator.Cli.exe, CMake\, Ninja\, llvm-mingw\, Redist\
 

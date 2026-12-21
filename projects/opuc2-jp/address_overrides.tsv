@@ -1,0 +1,20 @@
+# Manual canonical (PAL RIUPAF) -> RIUJAF rows for addresses tools/release-port.mjs cannot pair with certainty.
+# PAL<TAB>RELEASE|none<TAB>evidence. They win over the matcher; rerun `node tools/release-port.mjs --release opuc2-jp`.
+8051D076	8050AF5A	string "AquaDesignerPauseMenu.cpp" (the allocation file name the pause menu passes to the global heap alloc); the only copy in the RIUJAF DOL
+8050F7C6	804FD64A	string "WinDispInfo": the 7th of 14 pooled copies in both DOLs (PAL 8050DDF4..80520445, JP 804FBBF4..8050E9A5, same order); FindMenuByName compares by content
+805F6630	8057CC78	ItemDataManage (PAL 805F6628 = JP 8057CC70, 43/43 votes) +0x8: the item_src row pointer
+805F6650	8057CC98	ItemDataManage +0x28: rod_prm row count (rod_prm.bin is byte-identical in both discs)
+805F6654	8057CC9C	ItemDataManage +0x2C: rod_prm rows
+8051D467	8050B449	string "all_item_drop" that RIUJAF TryBeginDrop 80171580 passes to DebugFlag::IsEnabled 80102EA0 (lis 0x8051 / addi -0x4BD0 / addi 25 at 80171640-80171650); the matcher's field-vote candidate 8050B44F is wrong
+8015D7F8	8015C490	AquaDesignerTutorialWindow::LayoutText: copies the WinComText row (strcpy 802A56A8 into a 0x100-byte stack buffer, strlen 8029CAAC; RIUPAF wstr::Copy 802B3D7C / wcslen) and lays out the [icon:k] tags; 5 arguments (RIUPAF's 6th, r8, only centres one line)
+802B3D7C	802A56A8	the copy LayoutText makes of its text row: RIUPAF's UTF-16 wstr::Copy has no RIUJAF counterpart; RIUJAF copies the Shift-JIS row with the MSL strcpy (RIUPAF 802AE468, exact pair)
+801719A4	801703FC	AquaDesignerMenuItem::CreateItemList(self, layout, bag): same list store +0x4C[+0x78] (Ghidra mnemonic similarity 0.84; RIUJAF lacks RIUPAF's +0x80 float layout code)
+801728AC	80171218	AquaDesignerMenuItem::SetupHelpPrompts(self, a, b): same arguments; RIUJAF sets the prompts by message id 0xA002E2-E4 through widget vtable +0x5C
+80172E58	80171580	AquaDesignerMenuItem::TryBeginDrop(self): same mnemonic sequence (similarity 1.00); calls DebugFlag::IsEnabled with "all_item_drop" 8050B449 and NumSelect::Construct
+8017334C	80171A74	AquaDesignerMenuItem::OnDropCountChosen(count, list): same mnemonic sequence (1.00)
+80174AC4	80172DD0	AquaDesignerMenuItem::SelectGetItem(self): same mnemonic sequence (1.00)
+803D0618	none	ALText::SetTableText: no RIUJAF function; its only caller, the TableText property SetValue 803D5FFC, has it inline in RIUJAF 803C4F28
+803D5FFC	803C4F28	TableText property SetValue(prop, textNode, value): vtable slot 805E0FF4 = RIUJAF 8056799C; loads the table (8049AEF0 / RIUJAF 804898AC) and sets the text (RIUJAF inline, narrow AddText vtable +0x64)
+80312B70	8030595C	KPADInit: called at the same place by both pad-init callers (RIUPAF 803FC0E4 / RIUJAF 803EAD58, after 802CFAF8 / 802C3CE0, before KPADRead 8031225C / 80305230)
+8031C228	8030E214	nw4r::snd::detail::ChannelVoiceCallbackFunc: 83 instructions, the same mnemonic sequence
+802AE468	none	MSL strcpy (exact pair RIUJAF 802A56A8): left out because RIUJAF 802A56A8 is the counterpart the runtime needs for 802B3D7C (one release address per canonical address); the runtime names no strcpy of its own

@@ -11,7 +11,8 @@
   <a href="LICENSE"><img alt="License: GPLv3" src="https://img.shields.io/badge/license-GPLv3-2EA44F?logo=gnu&amp;logoColor=white"></a>
 </p>
 
-A native PC build of **One Piece Unlimited Cruise Episode 2** (Wii, PAL `RIUPAF`), made with static recompilation:
+A native PC build of **One Piece Unlimited Cruise Episode 2** (Wii, PAL `RIUPAF` or Japanese `RIUJAF`, disc revision 0
+or 1), made with static recompilation:
 the game's `main.dol` is translated to C++ ahead of time and compiled into a normal executable for Windows, Linux or
 macOS.
 
@@ -19,7 +20,7 @@ There is no emulator in the loop, no interpreter, no JIT and no PowerPC code at 
 
 > [!IMPORTANT]
 > There is no game code, no assets and no game data anywhere in this repository.
-> You need your own dump of the PAL disc. The translation runs on your machine against your dump, and nothing in this
+> You need your own dump of the PAL or Japanese disc. The translation runs on your machine against your dump, and nothing in this
 > project uploads anything.
 
 ---
@@ -101,8 +102,12 @@ boot (scheduler suspend, RTC counter) are answered on the spot.
 - Free disk space: about 20 GB for the setup (it checks before it starts: the extracted disc, the local build and a
   margin; most of it is freed once the game is installed unless you keep the build files), or about 4.5 GB for a
   source build (about 3 GB for the extracted disc, about 1 GB for the translated sources and the build)
-- A clean, unmodified **PAL `RIUPAF`** disc image of One Piece Unlimited Cruise Episode 2, dumped by you.
-  `main.dol` is checked by SHA-256 (`projects/opuc2/recomp.yml`); any other region or a modified executable is rejected.
+- A clean, unmodified disc image of One Piece Unlimited Cruise Episode 2, dumped by you: **PAL `RIUPAF`** or
+  **Japanese `RIUJAF`** (disc revision 0 or 1). `main.dol` is checked by SHA-256 (`projects/opuc2/recomp.yml`,
+  `projects/opuc2-jp/recomp.yml`, `projects/opuc2-jp-rev1/recomp.yml`); any other region, revision or a modified
+  executable is rejected. All releases have the same PC additions; on the Japanese release their texts are in Japanese.
+  The setup reads the image as you have it, no conversion needed: ISO/GCM (also split into `.iso.1` / `.part1.iso`
+  files), RVZ, WIA, GCZ, CISO, WBFS (also split into `.wbf1` files) or NKit (`.nkit.iso`, `.nkit.gcz`).
 
 > [!NOTE]
 > Nobody here will tell you where to get the game. Dumping your own disc is on you, and links to game files won't be
@@ -112,10 +117,12 @@ boot (scheduler suspend, RTC counter) are answered on the spot.
 
 The setup in [`launcher/`](launcher/README.md) is the player-facing way in: one file per platform
 (`opuc2-recomp-setup.exe`, an AppImage, a macOS .pkg) that carries the translator and a portable compiler toolchain
-but no game code. Run it, pick your PAL `RIUPAF` disc image, and it checks the image, extracts it, translates and
+but no game code. Run it, pick your PAL `RIUPAF` or Japanese `RIUJAF` (revision 0 or 1) disc image in any of the formats
+above, and it checks the image, extracts it (it reads every format itself, NKit included), translates and
 compiles the game on your machine (a one-time wait), installs it with shortcuts, and starts it. If you have a Wii
 `SYSCONF` (system settings) in a Dolphin user folder, setup copies it into the game's NAND; without one it asks which
-language the game starts in (English, German, French, Spanish or Italian) and creates the settings for it. Started again (or from the shortcut) it
+language the game starts in (English, German, French, Spanish or Italian; the Japanese release gets Japanese settings
+without asking) and creates the settings for it. Started again (or from the shortcut) it
 launches the game, and a newer setup updates the installation in place.
 
 Build the Windows setup with `powershell -ExecutionPolicy Bypass -File launcher/Build-Installer.ps1`; see
@@ -132,7 +139,12 @@ On Windows you'll need: .NET 11 SDK, Node.js 20+, CMake 3.25+, Ninja and LLVM-Mi
 (`winget install MartinStorsjo.LLVM-MinGW.UCRT`, or point `OPUC_LLVM_MINGW` at its `bin` folder).
 
 1. Extract your disc into `data/extract/DATA` at the repository root (for example with
-   `wit extract <your image> data/extract`). `data/` is ignored by git; it can be a folder or a directory link.
+   `wit extract <your image> data/extract`, or on Linux/macOS with the setup itself,
+   `opuc2-recomp-setup extract-disc --game <your image> --out data/extract/DATA`, which reads every format the setup
+   takes, NKit included; `opuc2-recomp-setup disc-info --game <your image>` prints the game ID and revision); a Japanese
+   disc goes to `data/extract_jp/DATA` and every command below takes
+   `-Project opuc2-jp` (revision 1 of the Japanese disc: `data/extract_jp_rev1/DATA` and `-Project opuc2-jp-rev1`;
+   the revision is byte 7 of the disc header). `data/` is ignored by git; it can be a folder or a directory link.
 2. Copy a Wii `SYSCONF` from a Dolphin user folder (`Wii/shared2/sys/SYSCONF`) and point `OPUC_SYSCONF` at it, or place
    it at `data/dolphin-user/Wii/shared2/sys/SYSCONF`. The game takes its language from it (IPL.LNG). Optional: without
    one the SC library's NANDOpen fails and the game still boots, in English.
@@ -188,7 +200,23 @@ No. Everything is compiled to native code before you press play. At run time not
 No. The translated code is derived from the game, so it is never committed or released. You build it from your own dump.
 
 **Which game version works?**
-Only the PAL release `RIUPAF`. Translating another executable against this manifest would give a subtly broken game.
+The PAL release `RIUPAF` and the Japanese release `RIUJAF` in both of its disc revisions (0 and 1, different `main.dol`
+builds), one translation project each. The runtime names guest addresses by their PAL address; `tools/release-port.mjs`
+maps them to another release (`projects/opuc2-jp/address_map.tsv`, `projects/opuc2-jp-rev1/address_map.tsv`).
+Translating any other executable would give a subtly broken game, so it is refused.
+
+| Release | Game ID | Disc revision | Project |
+|---|---|---|---|
+| PAL (Europe) | `RIUPAF` | 0 | `projects/opuc2` |
+| NTSC-J (Japan) | `RIUJAF` | 0 | `projects/opuc2-jp` |
+| NTSC-J (Japan) | `RIUJAF` | 1 | `projects/opuc2-jp-rev1` |
+
+**Which disc image formats work?**
+Every common Wii format, read by the setup itself (no nodtool, Dolphin or wit needed): ISO/GCM (also split), RVZ
+(uncompressed, Zstandard, bzip2, LZMA, LZMA2), WIA (uncompressed, bzip2, LZMA, LZMA2), GCZ, CISO, WBFS (single-disc,
+also split) and legacy NKit images (`.nkit.iso`, `.nkit.gcz`), whose compacted layout is restored so the installed files
+are the same as from the clean disc. Not supported: WIA "purge" compression, multi-disc WBFS containers and newer NKit
+formats; convert those to ISO or RVZ first (for example with Dolphin, or with NKit for NKit images).
 
 **The game crashed or stopped with an error.**
 Errors are loud on purpose. Open an issue with `build/logs/run.log` (or the log in the user data folder) attached.

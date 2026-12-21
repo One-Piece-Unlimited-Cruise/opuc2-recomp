@@ -8,6 +8,7 @@
   "targets": ["Windows"],
   "approach": "Static recompilation of the PowerPC main.dol to C++ with a translator and an HLE runtime; no emulator, interpreter, or JIT at runtime.",
   "original": [
-    { "region": "Europe", "serial": "RIUPAF" }
+    { "region": "Europe", "serial": "RIUPAF" },
+    { "region": "Japan", "serial": "RIUJAF" }
   ]
 }

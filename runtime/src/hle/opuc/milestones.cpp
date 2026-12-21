@@ -60,12 +60,12 @@ void StatusThread() {
         std::this_thread::sleep_for(std::chrono::seconds(1));
         const auto t = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start);
         const uint64_t copies = g_copyDisp.load(std::memory_order_relaxed);
-        const uint32_t proj = TryRead32(0x80697790u);
+        const uint32_t proj = TryRead32(MKW_GADDR(80697790));
         // ProjProcess+0 points at its ALTask (ProjProcess::Construct 801028a8: lwz r3,0(r28); ALTask::Start).
         const uint32_t task = (proj >= 0x80000000u && proj < 0x81800000u) ? TryRead32(proj) : 0u;
         const uint32_t state = (task >= 0x80000000u && task < 0x81800000u) ? TryRead32(task + 0x64u) : 0xFFFFFFFFu;
         // Byte r13-0x68b9 (0x80696ABF): ALPadWii converts buttons only while it is non-zero (803f6e58).
-        const uint32_t padGate = TryRead32(0x80696ABCu) & 0xFFu;
+        const uint32_t padGate = TryRead32(MKW_GADDR(80696ABC)) & 0xFFu;
         std::fprintf(stderr, "[opuc] status t=%llds copies=%llu (+%llu) proj=0x%08X state=0x%X padgate=%u\n",
                      static_cast<long long>(t.count()), static_cast<unsigned long long>(copies),
                      static_cast<unsigned long long>(copies - lastCopies), proj, state, padGate);

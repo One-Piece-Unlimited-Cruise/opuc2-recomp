@@ -28,13 +28,18 @@
 #include <mutex>
 #include <string>
 
+// PC additions that patch the game's own menus, texts or fishing: registered only for releases they were written
+// for (recomp.yml runtime.disabled_features: pc_game_features). Restored at the end of the file (unity builds).
+#undef OPUC_NATIVE_GATE
+#define OPUC_NATIVE_GATE OPUC_RELEASE_FEATURE(pc_game_features)
+
 extern "C" int g_gxFrameCount;  // hle/gx/gx_copy.cpp, counted per GXCopyDisp
 
 namespace OpucAiView {
 namespace {
 
-constexpr uint32_t kEnemyManagerPtr = 0x806976C8;
-constexpr uint32_t kEnemyFactoryPtr = 0x80697AE8;
+const uint32_t kEnemyManagerPtr = MKW_GADDR(806976C8);
+const uint32_t kEnemyFactoryPtr = MKW_GADDR(80697AE8);
 constexpr uint32_t kOn = 0xFFE25A, kOff = 0x9FB4C4;
 
 bool GuestPtr(uint32_t p) { return (p >= 0x80000000u && p < 0x81800000u) || (p >= 0x90000000u && p < 0x94000000u); }
@@ -175,7 +180,7 @@ void Snapshot() {
     const uint32_t em = Deref(kEnemyManagerPtr);
     if (GuestPtr(em)) {
         // The leader (CharaManager *(0x8069766C) +0x88); EnemyManager +0x04 is not a CharaObj with the posture chain.
-        g_player = Deref(Deref(0x8069766C) + 0x88);
+        g_player = Deref(Deref(MKW_GADDR(8069766C)) + 0x88);
         if (GuestPtr(g_player)) ReadPos(g_player, g_playerPos);
         for (uint32_t list : {0x30u, 0x38u}) {
             int guard = 0;
@@ -212,7 +217,7 @@ void Snapshot() {
                 for (uint32_t st = 0; st < 0x26; ++st) {
                     std::string line;
                     char b[32];
-                    for (uint32_t n = Memory::Read32(0x805FA060 + kind * 0x130 + st * 8), k = 0; GuestPtr(n) && k < 32;
+                    for (uint32_t n = Memory::Read32(MKW_GADDR(805FA060) + kind * 0x130 + st * 8), k = 0; GuestPtr(n) && k < 32;
                          n = Memory::Read32(n), ++k) {
                         std::snprintf(b, sizeof(b), " %08X>%d", Memory::Read32(n + 8), S32(n + 0xC));
                         line += b;
@@ -288,28 +293,28 @@ OpucDev::Row Switch(std::u16string label, std::u16string desc, bool& v) {
 std::vector<OpucDev::Row> Rows(const CpuContext&) {
     Settings& s = g_settings;
     std::vector<OpucDev::Row> rows;
-    rows.push_back(Switch(OpucLang::Pick({u"View", u"Affichage", u"Anzeige", u"Visuale", u"Vista"}),
-                          OpucLang::Pick({u"Show what each enemy\u2019s AI looks at and picks.", u"Montre ce que l\u2019IA de chaque ennemi observe et choisit.", u"Zeigt, worauf die KI jedes Gegners achtet und was sie wählt.", u"Mostra cosa osserva e sceglie l\u2019IA di ogni nemico.", u"Muestra qué observa y elige la IA de cada enemigo."}), s.view));
-    rows.push_back(Switch(OpucLang::Pick({u"Mob rings", u"Cercles ennemis", u"Gegnerringe", u"Anelli nemici", u"Anillos enemigos"}),
-                          OpucLang::Pick({u"Near, attack and sidestep ranges and the 45-degree facing cone at a mob\u2019s feet; a ring fills while the player is inside it.", u"Portées proche, d\u2019attaque et d\u2019esquive, et le cône de vue de 45 degrés aux pieds d\u2019un ennemi ; un cercle se remplit quand le joueur est dedans.", u"Nah-, Angriffs- und Ausweichradius und der 45-Grad-Blickkegel am Fuß eines Gegners; ein Ring füllt sich, solange der Spieler darin steht.", u"Raggi vicino, attacco e schivata e il cono visivo di 45 gradi ai piedi di un nemico; un anello si riempie mentre il giocatore è dentro.", u"Alcances cercano, de ataque y de esquiva, y el cono de visión de 45 grados a los pies de un enemigo; un anillo se llena con el jugador dentro."}), s.mobRings));
-    rows.push_back(Switch(OpucLang::Pick({u"Group rings", u"Cercles de groupe", u"Gruppenringe", u"Anelli gruppo", u"Anillos de grupo"}),
-                          OpucLang::Pick({u"A group\u2019s encount, setup and chase ranges; lit while the player is inside.", u"Portées de rencontre, de placement et de poursuite d\u2019un groupe ; allumées quand le joueur est dedans.", u"Begegnungs-, Aufstellungs- und Verfolgungsradius einer Gruppe; leuchten, solange der Spieler darin ist.", u"Raggi di incontro, schieramento e inseguimento di un gruppo; accesi mentre il giocatore è dentro.", u"Alcances de encuentro, colocación y persecución de un grupo; se iluminan con el jugador dentro."}), s.groupRings));
-    rows.push_back(Switch(OpucLang::Pick({u"Boss rings", u"Cercles de boss", u"Bossringe", u"Anelli boss", u"Anillos de jefe"}),
-                          OpucLang::Pick({u"The boss or crew stage\u2019s approach, orbit, speed and evade layers, and the range of the attack slot being scored.", u"Zones d\u2019approche, d\u2019orbite, de vitesse et d\u2019esquive de la phase du boss ou de l\u2019équipage, et la portée de l\u2019attaque évaluée.", u"Annäherungs-, Umkreis-, Tempo- und Ausweichzonen der Boss- oder Crew-Phase und die Reichweite des bewerteten Angriffs.", u"Zone di avvicinamento, orbita, velocità e schivata della fase del boss o della ciurma, e il raggio dell\u2019attacco valutato.", u"Zonas de acercamiento, órbita, velocidad y esquiva de la fase del jefe o la tripulación, y el alcance del ataque evaluado."}), s.bossRings));
-    rows.push_back(Switch(OpucLang::Pick({u"Target lines", u"Lignes de cible", u"Ziellinien", u"Linee bersaglio", u"Líneas de objetivo"}),
-                          OpucLang::Pick({u"A line from each enemy to the player, coloured by its state; the home point.", u"Une ligne de chaque ennemi vers le joueur, colorée selon son état ; le point de départ.", u"Eine Linie von jedem Gegner zum Spieler, nach Zustand gefärbt; der Ausgangspunkt.", u"Una linea da ogni nemico al giocatore, colorata in base allo stato; il punto di partenza.", u"Una línea de cada enemigo al jugador, coloreada según su estado; el punto de origen."}), s.lines));
-    rows.push_back(Switch(OpucLang::Pick({u"Labels", u"Étiquettes", u"Beschriftungen", u"Etichette", u"Etiquetas"}),
-                          OpucLang::Pick({u"The state, AI type and attack kind above each enemy.", u"L\u2019état, le type d\u2019IA et le type d\u2019attaque au-dessus de chaque ennemi.", u"Zustand, KI-Typ und Angriffsart über jedem Gegner.", u"Stato, tipo di IA e tipo di attacco sopra ogni nemico.", u"El estado, el tipo de IA y el tipo de ataque sobre cada enemigo."}), s.labels));
-    rows.push_back(Switch(OpucLang::Pick({u"Through walls", u"À travers les murs", u"Durch Wände", u"Attraverso i muri", u"A través de muros"}),
-                          OpucLang::Pick({u"Draw the rings and lines over walls (no depth test).", u"Dessine les cercles et les lignes par-dessus les murs (sans test de profondeur).", u"Ringe und Linien über Wänden zeichnen (ohne Tiefentest).", u"Disegna anelli e linee sopra i muri (senza test di profondità).", u"Dibuja anillos y líneas sobre los muros (sin prueba de profundidad)."}), s.throughWalls));
-    rows.push_back(Switch(OpucLang::Pick({u"Inspector", u"Inspecteur", u"Inspektor", u"Ispettore", u"Inspector"}),
-                          OpucLang::Pick({u"The nearest mob\u2019s state, perception, transitions and rolls.", u"L\u2019état, la perception, les transitions et les tirages de l\u2019ennemi le plus proche.", u"Zustand, Wahrnehmung, Übergänge und Würfe des nächsten Gegners.", u"Stato, percezione, transizioni e tiri del nemico più vicino.", u"Estado, percepción, transiciones y tiradas del enemigo más cercano."}), s.inspector));
-    rows.push_back(Switch(OpucLang::Pick({u"Planner", u"Planificateur", u"Planer", u"Pianificatore", u"Planificador"}),
-                          OpucLang::Pick({u"The boss or crew planner: behaviour scores, attack slot checks, stages and conditions.", u"Le planificateur du boss ou de l\u2019équipage : scores de comportement, tests d\u2019attaque, phases et conditions.", u"Der Planer von Boss oder Crew: Verhaltenswertungen, Angriffsprüfungen, Phasen und Bedingungen.", u"Il pianificatore del boss o della ciurma: punteggi, controlli degli attacchi, fasi e condizioni.", u"El planificador del jefe o la tripulación: puntuaciones, comprobaciones de ataque, fases y condiciones."}), s.planner));
-    rows.push_back(Switch(OpucLang::Pick({u"Decision log", u"Journal", u"Protokoll", u"Registro", u"Registro"}),
-                          OpucLang::Pick({u"Every state change, condition result and roll, newest first.", u"Chaque changement d\u2019état, résultat de condition et tirage, du plus récent au plus ancien.", u"Jeder Zustandswechsel, jedes Bedingungsergebnis und jeder Wurf, neueste zuerst.", u"Ogni cambio di stato, esito di condizione e tiro, dal più recente.", u"Cada cambio de estado, resultado de condición y tirada, del más reciente al más antiguo."}), s.log));
-    rows.push_back(Switch(OpucLang::Pick({u"Timeline", u"Chronologie", u"Zeitleiste", u"Cronologia", u"Cronología"}),
-                          OpucLang::Pick({u"Each enemy\u2019s state over the last 10 seconds.", u"L\u2019état de chaque ennemi pendant les 10 dernières secondes.", u"Der Zustand jedes Gegners in den letzten 10 Sekunden.", u"Lo stato di ogni nemico negli ultimi 10 secondi.", u"El estado de cada enemigo en los últimos 10 segundos."}), s.timeline));
+    rows.push_back(Switch(OpucLang::Pick({u"View", u"Affichage", u"Anzeige", u"Visuale", u"Vista", u"表示"}),
+                          OpucLang::Pick({u"Show what each enemy\u2019s AI looks at and picks.", u"Montre ce que l\u2019IA de chaque ennemi observe et choisit.", u"Zeigt, worauf die KI jedes Gegners achtet und was sie wählt.", u"Mostra cosa osserva e sceglie l\u2019IA di ogni nemico.", u"Muestra qué observa y elige la IA de cada enemigo.", u"敵ごとのＡＩが注目しているものと選んだ行動を表示します。"}), s.view));
+    rows.push_back(Switch(OpucLang::Pick({u"Mob rings", u"Cercles ennemis", u"Gegnerringe", u"Anelli nemici", u"Anillos enemigos", u"雑魚の範囲"}),
+                          OpucLang::Pick({u"Near, attack and sidestep ranges and the 45-degree facing cone at a mob\u2019s feet; a ring fills while the player is inside it.", u"Portées proche, d\u2019attaque et d\u2019esquive, et le cône de vue de 45 degrés aux pieds d\u2019un ennemi ; un cercle se remplit quand le joueur est dedans.", u"Nah-, Angriffs- und Ausweichradius und der 45-Grad-Blickkegel am Fuß eines Gegners; ein Ring füllt sich, solange der Spieler darin steht.", u"Raggi vicino, attacco e schivata e il cono visivo di 45 gradi ai piedi di un nemico; un anello si riempie mentre il giocatore è dentro.", u"Alcances cercano, de ataque y de esquiva, y el cono de visión de 45 grados a los pies de un enemigo; un anillo se llena con el jugador dentro.", u"雑魚敵の足元に接近・攻撃・回避の範囲と４５度の視界を表示。プレイヤーが入ると塗りつぶされます。"}), s.mobRings));
+    rows.push_back(Switch(OpucLang::Pick({u"Group rings", u"Cercles de groupe", u"Gruppenringe", u"Anelli gruppo", u"Anillos de grupo", u"グループの範囲"}),
+                          OpucLang::Pick({u"A group\u2019s encount, setup and chase ranges; lit while the player is inside.", u"Portées de rencontre, de placement et de poursuite d\u2019un groupe ; allumées quand le joueur est dedans.", u"Begegnungs-, Aufstellungs- und Verfolgungsradius einer Gruppe; leuchten, solange der Spieler darin ist.", u"Raggi di incontro, schieramento e inseguimento di un gruppo; accesi mentre il giocatore è dentro.", u"Alcances de encuentro, colocación y persecución de un grupo; se iluminan con el jugador dentro.", u"グループの遭遇・配置・追跡の範囲。プレイヤーが入ると光ります。"}), s.groupRings));
+    rows.push_back(Switch(OpucLang::Pick({u"Boss rings", u"Cercles de boss", u"Bossringe", u"Anelli boss", u"Anillos de jefe", u"ボスの範囲"}),
+                          OpucLang::Pick({u"The boss or crew stage\u2019s approach, orbit, speed and evade layers, and the range of the attack slot being scored.", u"Zones d\u2019approche, d\u2019orbite, de vitesse et d\u2019esquive de la phase du boss ou de l\u2019équipage, et la portée de l\u2019attaque évaluée.", u"Annäherungs-, Umkreis-, Tempo- und Ausweichzonen der Boss- oder Crew-Phase und die Reichweite des bewerteten Angriffs.", u"Zone di avvicinamento, orbita, velocità e schivata della fase del boss o della ciurma, e il raggio dell\u2019attacco valutato.", u"Zonas de acercamiento, órbita, velocidad y esquiva de la fase del jefe o la tripulación, y el alcance del ataque evaluado.", u"ボスや一味のステージの接近・周回・速度・回避の層と、評価中の攻撃スロットの範囲。"}), s.bossRings));
+    rows.push_back(Switch(OpucLang::Pick({u"Target lines", u"Lignes de cible", u"Ziellinien", u"Linee bersaglio", u"Líneas de objetivo", u"ターゲット線"}),
+                          OpucLang::Pick({u"A line from each enemy to the player, coloured by its state; the home point.", u"Une ligne de chaque ennemi vers le joueur, colorée selon son état ; le point de départ.", u"Eine Linie von jedem Gegner zum Spieler, nach Zustand gefärbt; der Ausgangspunkt.", u"Una linea da ogni nemico al giocatore, colorata in base allo stato; il punto di partenza.", u"Una línea de cada enemigo al jugador, coloreada según su estado; el punto de origen.", u"各敵からプレイヤーへの線（状態で色分け）と帰還地点。"}), s.lines));
+    rows.push_back(Switch(OpucLang::Pick({u"Labels", u"Étiquettes", u"Beschriftungen", u"Etichette", u"Etiquetas", u"ラベル"}),
+                          OpucLang::Pick({u"The state, AI type and attack kind above each enemy.", u"L\u2019état, le type d\u2019IA et le type d\u2019attaque au-dessus de chaque ennemi.", u"Zustand, KI-Typ und Angriffsart über jedem Gegner.", u"Stato, tipo di IA e tipo di attacco sopra ogni nemico.", u"El estado, el tipo de IA y el tipo de ataque sobre cada enemigo.", u"各敵の上に状態・ＡＩタイプ・攻撃の種類を表示。"}), s.labels));
+    rows.push_back(Switch(OpucLang::Pick({u"Through walls", u"À travers les murs", u"Durch Wände", u"Attraverso i muri", u"A través de muros", u"壁越し"}),
+                          OpucLang::Pick({u"Draw the rings and lines over walls (no depth test).", u"Dessine les cercles et les lignes par-dessus les murs (sans test de profondeur).", u"Ringe und Linien über Wänden zeichnen (ohne Tiefentest).", u"Disegna anelli e linee sopra i muri (senza test di profondità).", u"Dibuja anillos y líneas sobre los muros (sin prueba de profundidad).", u"範囲と線を壁の手前に描きます（深度テストなし）。"}), s.throughWalls));
+    rows.push_back(Switch(OpucLang::Pick({u"Inspector", u"Inspecteur", u"Inspektor", u"Ispettore", u"Inspector", u"インスペクタ"}),
+                          OpucLang::Pick({u"The nearest mob\u2019s state, perception, transitions and rolls.", u"L\u2019état, la perception, les transitions et les tirages de l\u2019ennemi le plus proche.", u"Zustand, Wahrnehmung, Übergänge und Würfe des nächsten Gegners.", u"Stato, percezione, transizioni e tiri del nemico più vicino.", u"Estado, percepción, transiciones y tiradas del enemigo más cercano.", u"一番近い雑魚敵の状態・知覚・遷移・乱数。"}), s.inspector));
+    rows.push_back(Switch(OpucLang::Pick({u"Planner", u"Planificateur", u"Planer", u"Pianificatore", u"Planificador", u"プランナー"}),
+                          OpucLang::Pick({u"The boss or crew planner: behaviour scores, attack slot checks, stages and conditions.", u"Le planificateur du boss ou de l\u2019équipage : scores de comportement, tests d\u2019attaque, phases et conditions.", u"Der Planer von Boss oder Crew: Verhaltenswertungen, Angriffsprüfungen, Phasen und Bedingungen.", u"Il pianificatore del boss o della ciurma: punteggi, controlli degli attacchi, fasi e condizioni.", u"El planificador del jefe o la tripulación: puntuaciones, comprobaciones de ataque, fases y condiciones.", u"ボスや一味のプランナー：行動スコア、攻撃スロット判定、ステージ、条件。"}), s.planner));
+    rows.push_back(Switch(OpucLang::Pick({u"Decision log", u"Journal", u"Protokoll", u"Registro", u"Registro", u"判断ログ"}),
+                          OpucLang::Pick({u"Every state change, condition result and roll, newest first.", u"Chaque changement d\u2019état, résultat de condition et tirage, du plus récent au plus ancien.", u"Jeder Zustandswechsel, jedes Bedingungsergebnis und jeder Wurf, neueste zuerst.", u"Ogni cambio di stato, esito di condizione e tiro, dal più recente.", u"Cada cambio de estado, resultado de condición y tirada, del más reciente al más antiguo.", u"状態変化・条件判定・乱数のすべてを新しい順に表示。"}), s.log));
+    rows.push_back(Switch(OpucLang::Pick({u"Timeline", u"Chronologie", u"Zeitleiste", u"Cronologia", u"Cronología", u"タイムライン"}),
+                          OpucLang::Pick({u"Each enemy\u2019s state over the last 10 seconds.", u"L\u2019état de chaque ennemi pendant les 10 dernières secondes.", u"Der Zustand jedes Gegners in den letzten 10 Sekunden.", u"Lo stato di ogni nemico negli ultimi 10 secondi.", u"El estado de cada enemigo en los últimos 10 segundos.", u"各敵の直近１０秒間の状態。"}), s.timeline));
     return rows;
 }
 
@@ -317,7 +322,7 @@ std::vector<OpucDev::Row> Rows(const CpuContext&) {
 
 std::shared_ptr<OpucDev::Page> AiPage() {
     auto p = std::make_shared<OpucDev::Page>();
-    p->title = OpucLang::Pick({u"AI", u"IA", u"KI", u"IA", u"IA"});
+    p->title = OpucLang::Pick({u"AI", u"IA", u"KI", u"IA", u"IA", u"ＡＩ"});
     p->help = OpucLang::HelpSwitch();
     p->rows = Rows;
     return p;
@@ -356,11 +361,11 @@ constexpr CondInfo kConds[] = {
 
 const CondInfo* FindCond(uint32_t addr) {
     for (const CondInfo& c : kConds)
-        if (c.addr == addr) return &c;
+        if (::GuestRegion::TryMap(c.addr) == addr) return &c;  // kConds holds canonical (PAL) addresses
     return nullptr;
 }
 
-constexpr uint32_t kTransitionLists = 0x805FA190;
+const uint32_t kTransitionLists = MKW_GADDR(805FA190);
 
 int TargetOf(int state, uint32_t cond) {
     if (state < 0 || state >= 0x26) return -2;
@@ -385,7 +390,9 @@ float ChanceOf(const CondInfo& ci, uint32_t enemy, uint32_t e0) {
 
 }  // namespace
 
-void CondHook(CpuContext* ctx, uint32_t addr) {
+void CondHook(CpuContext* ctx, uint32_t canonicalAddr) {
+    // The hooks pass the canonical (PAL) cond address; the game's transition lists hold the release's.
+    const uint32_t addr = ::GuestRegion::Map(canonicalAddr);
     if (!g_settings.view && !Trace()) {
         GuestFunctions::NextTranslation(addr)(ctx);
         return;
@@ -487,7 +494,7 @@ const char* ScorerName(uint32_t fn, int slot, float weight) {
 
 void ScorerHook(CpuContext* ctx, uint32_t fn) {
     const uint32_t node = ctx->gpr[3], c = ctx->gpr[4];
-    GuestFunctions::NextTranslation(fn)(ctx);
+    GuestFunctions::NextTranslation(::GuestRegion::Map(fn))(ctx);  // fn: the canonical scorer address (its name key)
     if (!g_settings.view && !Trace()) return;
     ++g_scorerCalls[fn];
     const uint32_t util = g_curUtil ? g_curUtil : Deref(c);
@@ -568,7 +575,7 @@ void PlannerTickHook(CpuContext* ctx) {
     const bool on = g_settings.view || Trace();
     if (on) g_tickScores[util].clear();
     g_curUtil = util;
-    GuestFunctions::NextTranslation(0x8000DB08)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(8000DB08))(ctx);
     g_curUtil = 0;
     if (Trace() && (g_frame % 600) == 0) {
         std::string w;
@@ -607,7 +614,7 @@ void PlannerTickHook(CpuContext* ctx) {
         if (HpPercent(p.owner, &cur, &mx) > testHp && mx > 0) {
             testDone[util] = true;
             const int32_t next = mx * testHp / 100;
-            OpucGuest::Call(*ctx, 0x804E6BF4, {HpStatus(p.owner), static_cast<uint32_t>(next), 0});
+            OpucGuest::Call(*ctx, MKW_GADDR(804E6BF4), {HpStatus(p.owner), static_cast<uint32_t>(next), 0});
             RT_LOG(RT_TAG_HLE) << "[opuc] ai: test: boss HP " << cur << " -> " << next << " of " << mx << std::endl;
         }
     }
@@ -655,7 +662,7 @@ void PlannerTickHook(CpuContext* ctx) {
 
 void PlannerEventHook(CpuContext* ctx, uint32_t fn) {
     const uint32_t r3 = ctx->gpr[3], r4 = ctx->gpr[4];
-    GuestFunctions::NextTranslation(fn)(ctx);
+    GuestFunctions::NextTranslation(::GuestRegion::Map(fn))(ctx);  // fn: the canonical event address (its switch key)
     if (!g_settings.view && !Trace()) return;
     char b[128];
     uint32_t who = 0;
@@ -701,7 +708,7 @@ void PlannerEventHook(CpuContext* ctx, uint32_t fn) {
 
 void EmitInputHook(CpuContext* ctx) {
     const uint32_t util = ctx->gpr[3], bits = ctx->gpr[4];
-    GuestFunctions::NextTranslation(0x8000F4BC)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(8000F4BC))(ctx);
     if (!g_settings.view && !Trace()) return;
     const uint32_t v = GuestPtr(bits) ? Memory::Read32(bits) : 0;
     if (!v) return;
@@ -727,10 +734,10 @@ void EmitInputHook(CpuContext* ctx) {
 // line (FishingLine::RebuildPrim 80033B08). AddPosition has no bounds check: never more than cap vertices.
 namespace {
 
-constexpr uint32_t kCreatePrim = 0x803B0020, kClearVertices = 0x80033CFC, kBeginAdd = 0x803F8310,
-                   kEndAdd = 0x803B0314, kAddVertexColorF = 0x803EC838;
-constexpr uint32_t kCurrentScreen = 0x806987D0, kCameraRoot = 0x80697950;
-constexpr uint32_t kNormal = 0x8068E100, kDummyUv = 0x80698990;  // r13 - 0x4A10
+const uint32_t kCreatePrim = MKW_GADDR(803B0020), kClearVertices = MKW_GADDR(80033CFC), kBeginAdd = MKW_GADDR(803F8310),
+                   kEndAdd = MKW_GADDR(803B0314), kAddVertexColorF = MKW_GADDR(803EC838);
+const uint32_t kCurrentScreen = MKW_GADDR(806987D0), kCameraRoot = MKW_GADDR(80697950);
+const uint32_t kNormal = MKW_GADDR(8068E100), kDummyUv = MKW_GADDR(80698990);  // r13 - 0x4A10
 constexpr uint32_t kPrimCap = 10000;
 constexpr int kSegments = 32;
 constexpr float kPi = 3.14159265f;
@@ -1437,7 +1444,7 @@ REGISTER_NATIVE_WRAPPER_AS(0x801BBE34, OpucAi_Cond_801B6D04, "OpucAi_Cond_801B6D
 
 // The group range test 801b8ac8 runs for every group every field frame: the per-frame hook (snapshot, marks).
 extern "C" void OpucAi_GroupRange(CpuContext* ctx) {
-    GuestFunctions::NextTranslation(0x801B8AC8)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(801B8AC8))(ctx);
     OpucAiView::FrameHook(ctx);
 }
 REGISTER_NATIVE_WRAPPER_AS(0x801B8AC8, OpucAi_GroupRange, "OpucAi_GroupRange");
@@ -1491,3 +1498,6 @@ extern "C" void OpucAi_AttackEnd(CpuContext* ctx) { OpucAiView::PlannerEventHook
 REGISTER_NATIVE_WRAPPER_AS(0x80018534, OpucAi_AttackEnd, "OpucAi_AttackEnd");
 extern "C" void OpucAi_EmitInput(CpuContext* ctx) { OpucAiView::EmitInputHook(ctx); }
 REGISTER_NATIVE_WRAPPER_AS(0x8000F4BC, OpucAi_EmitInput, "OpucAi_EmitInput");
+
+#undef OPUC_NATIVE_GATE
+#define OPUC_NATIVE_GATE true

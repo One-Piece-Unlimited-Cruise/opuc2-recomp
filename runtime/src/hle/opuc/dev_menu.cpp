@@ -11,7 +11,8 @@
 //   CreateMenuData 8015b4b4   after it: new UBDW buttons WBC7 "Cheats" (decision kind (+0x140) 8, two row pitches
 //                             below WBC6) and WBC8 "Debug" (kind 9, one pitch lower), built as the layout loader
 //                             builds WBC0-6 (see CreateTopButton); Up / Down ring WBC6 - Cheats - Debug - WBC0.
-//   ALText::SetTableText 803d0618  the buttons' Normal clip (WBC6's sub-layout) carries TableText "Information":
+//   TableText property SetValue 803d5ffc  the buttons' Normal clip (WBC6's sub-layout) carries TableText
+//                             "Information" (ALText::SetTableText 803d0618; RIUJAF inlines it in 803c4f28):
 //                             print "Cheats" / "Debug" instead.
 //   CreateContent 8015ae50    kinds 8 / 9 (the game's switch handles 0..7): the Cheats / Debug list.
 //   PushTableRow 80182884     the breadcrumb row 8 would be "Cooking": MenuBreadcrumb::Push "Cheats" / "Debug".
@@ -40,6 +41,7 @@
 // Test switch: OPUC_DEV_MENU=0 / 1 overrides [game] dev_menu.
 #include "dev_pages.h"
 #include "fishing_pc.h"
+#include "game_text.h"
 #include "hle_stubs.h"
 #include "abi_bridge.h"
 #include "guest_call.h"
@@ -56,6 +58,11 @@
 #include <cstdlib>
 #include <string>
 #include <vector>
+
+// PC additions that patch the game's own menus, texts or fishing: registered only for releases they were written
+// for (recomp.yml runtime.disabled_features: pc_game_features). Restored at the end of the file (unity builds).
+#undef OPUC_NATIVE_GATE
+#define OPUC_NATIVE_GATE OPUC_RELEASE_FEATURE(pc_game_features)
 
 namespace {
 
@@ -75,86 +82,95 @@ using OpucGuest::Call;
 //                             arguments (self, layout, bag) and the +0x4C[+0x78] list store are unchanged.
 // Every other function this file calls or wraps matches UC1 apart from global addresses; the Stele vtable
 // (805ac73c, 0x5C bytes) holds the twins of UC1's slots.
-constexpr uint32_t kCreateMenuData = 0x8015B4B4;
-constexpr uint32_t kCreateContent = 0x8015AE50;
-constexpr uint32_t kPauseTopOnReactivate = 0x8015BE20;
-constexpr uint32_t kPushTableRow = 0x80182884;
-constexpr uint32_t kBreadcrumbPush = 0x80182994;   // (const u16* text, void** srcTextHandle, int drawSlot, parent)
-constexpr uint32_t kBreadcrumbPop = 0x80183310;
-constexpr uint32_t kBindButtonEvents = 0x80180A10; // (content, buttonHandle)
-constexpr uint32_t kGetStateMotionId = 0x804001C4; // (widget, state)
-constexpr uint32_t kBindClipById = 0x80382678;     // ALMotion::BindClipById(widget, clip, 0)
-constexpr uint32_t kSetFocus = 0x8040C8E4;         // ALWidget::SetFocus(widget, 1)
-constexpr uint32_t kPrintfW = 0x803CF77C;          // ALText::PrintfW(textHandle, fmt, ...)
-constexpr uint32_t kSePlayId = 0x801AF404;
-constexpr uint32_t kAlloc = 0x80363FF8;            // (size, file, func, line), global heap
-constexpr uint32_t kAllocFile = 0x8051D076;        // "AquaDesignerPauseMenu.cpp"
-constexpr uint32_t kAllocFunc = 0x805AA9C8;        // "CreateContent"
-constexpr uint32_t kMenuItemConstruct = 0x801700F4; // (obj kMenuItemSize, mode, cursorOwner, prio)
-constexpr uint32_t kMenuItemSize = 0x94;            // AquaDesignerMenuItem (UC1: 0x90)
-constexpr uint32_t kCreateItemList = 0x801719A4;
-constexpr uint32_t kSetupHelpPrompts = 0x801728AC;
-constexpr uint32_t kSelectGetItem = 0x80174AC4;
-constexpr uint32_t kSyncFocusedWidget = 0x801875E8;
-constexpr uint32_t kGetFocusedCell = 0x801876A4;
-constexpr uint32_t kRefireFocusCallback = 0x801876C4; // (list, cellWidgetHandle)
-constexpr uint32_t kListRefresh = 0x8018998C;      // AquaDesignerItemList::Refresh(list): re-binds every cell
-constexpr uint32_t kSetTableText = 0x803D0618;     // ALText::SetTableText(textNode, table, key, textCol, keyCol)
-constexpr uint32_t kNumSelectConstruct = 0x801EE874;
-constexpr uint32_t kNumSelectUpdate = 0x801EF5B0;
-constexpr uint32_t kNumSelectOnConfirmChoice = 0x801F02D0;
-constexpr uint32_t kSceneSuspend = 0x803C2E60;     // called by NumSelect::Update before its confirm window
-constexpr uint32_t kGrantItemById = 0x800412D4;    // (cm, id, n, showUi, allowOverflow)
-constexpr uint32_t kGrantItemFromSpec = 0x8004135C; // (cm, ItemRef*, n, showUi, allowOverflow)
-constexpr uint32_t kItemRefInit = 0x800FA008;      // (ref, id, extra0, extra1)
-constexpr uint32_t kItemRefDestruct = 0x800FA02C;  // (ref, -1)
-constexpr uint32_t kFindMenuByName = 0x8007BBA8;
-constexpr uint32_t kOnPauseMenuClosed = 0x80040D08; // CharaManager::OnPauseMenuClosed(cm)
-constexpr uint32_t kIsSeenInMenu = 0x800F69D0;
-constexpr uint32_t kMarkSeenInMenu = 0x800F69F0;
+const uint32_t kCreateMenuData = MKW_GADDR(8015B4B4);
+const uint32_t kCreateContent = MKW_GADDR(8015AE50);
+const uint32_t kPauseTopOnReactivate = MKW_GADDR(8015BE20);
+const uint32_t kPushTableRow = MKW_GADDR(80182884);
+const uint32_t kBreadcrumbPush = MKW_GADDR(80182994);   // (const u16* text, void** srcTextHandle, int drawSlot, parent)
+const uint32_t kBreadcrumbPop = MKW_GADDR(80183310);
+const uint32_t kBindButtonEvents = MKW_GADDR(80180A10); // (content, buttonHandle)
+const uint32_t kGetStateMotionId = MKW_GADDR(804001C4); // (widget, state)
+const uint32_t kBindClipById = MKW_GADDR(80382678);     // ALMotion::BindClipById(widget, clip, 0)
+const uint32_t kSetFocus = MKW_GADDR(8040C8E4);         // ALWidget::SetFocus(widget, 1)
+const uint32_t kPrintfW = MKW_GADDR(803CF77C);          // ALText::PrintfW(textHandle, fmt, ...)
+const uint32_t kSePlayId = MKW_GADDR(801AF404);
+const uint32_t kAlloc = MKW_GADDR(80363FF8);            // (size, file, func, line), global heap
+const uint32_t kAllocFile = MKW_GADDR(8051D076);        // "AquaDesignerPauseMenu.cpp"
+const uint32_t kAllocFunc = MKW_GADDR(805AA9C8);        // "CreateContent"
+const uint32_t kMenuItemConstruct = MKW_GADDR(801700F4); // (obj kMenuItemSize, mode, cursorOwner, prio)
+// AquaDesignerMenuItem: 0x94 on RIUPAF (UC1: 0x90). RIUJAF's MenuItem::Construct 8016eb5c has no +0x80 float (it
+// stores +0x80 / +0x84 / +0x8C like UC1) and its CreateContent 80159bd4 allocates 0x90; the list array +0x4C and its
+// count +0x78 stay.
+uint32_t MenuItemSize() { return OpucText::Utf16() ? 0x94 : 0x90; }
+const uint32_t kCreateItemList = MKW_GADDR(801719A4);
+const uint32_t kSetupHelpPrompts = MKW_GADDR(801728AC);
+const uint32_t kSelectGetItem = MKW_GADDR(80174AC4);
+const uint32_t kSyncFocusedWidget = MKW_GADDR(801875E8);
+const uint32_t kGetFocusedCell = MKW_GADDR(801876A4);
+const uint32_t kRefireFocusCallback = MKW_GADDR(801876C4); // (list, cellWidgetHandle)
+const uint32_t kListRefresh = MKW_GADDR(8018998C);      // AquaDesignerItemList::Refresh(list): re-binds every cell
+// The TableText property's SetValue(prop, textNode, value {u32 table id, u16 key, u16 textCol, u16 keyCol}): loads the
+// table and calls ALText::SetTableText(textNode, table, key, textCol, keyCol) 803d0618 (RIUJAF 803c4f28 has it inline).
+const uint32_t kTableTextPropSet = MKW_GADDR(803D5FFC);
+const uint32_t kNumSelectConstruct = MKW_GADDR(801EE874);
+const uint32_t kNumSelectUpdate = MKW_GADDR(801EF5B0);
+const uint32_t kNumSelectOnConfirmChoice = MKW_GADDR(801F02D0);
+const uint32_t kSceneSuspend = MKW_GADDR(803C2E60);     // called by NumSelect::Update before its confirm window
+const uint32_t kGrantItemById = MKW_GADDR(800412D4);    // (cm, id, n, showUi, allowOverflow)
+const uint32_t kGrantItemFromSpec = MKW_GADDR(8004135C); // (cm, ItemRef*, n, showUi, allowOverflow)
+const uint32_t kItemRefInit = MKW_GADDR(800FA008);      // (ref, id, extra0, extra1)
+const uint32_t kItemRefDestruct = MKW_GADDR(800FA02C);  // (ref, -1)
+const uint32_t kFindMenuByName = MKW_GADDR(8007BBA8);
+const uint32_t kOnPauseMenuClosed = MKW_GADDR(80040D08); // CharaManager::OnPauseMenuClosed(cm)
+const uint32_t kIsSeenInMenu = MKW_GADDR(800F69D0);
+const uint32_t kMarkSeenInMenu = MKW_GADDR(800F69F0);
 
-constexpr uint32_t kCharaManagerPtr = 0x8069766C;  // r13-0x5CF4
-constexpr uint32_t kMenuShellPtr = 0x80697A78;     // r13-0x58E8: shell, contents +0x14[4], count +0x24
-constexpr uint32_t kItemSrcBasePtr = 0x805F6630;   // ItemDataManage +8: item_src rows, 0x224 each, name at +0
-constexpr uint32_t kItemSrcRowSize = 0x224;
-constexpr uint32_t kPadNodeEnabled = 0x8068B240;   // u32 count; the pad node is **0x8068B23C (NumSelect::Update)
-constexpr uint32_t kPadNodePtr = 0x8068B23C;
-constexpr uint32_t kNameItemBag = 0x80695410;      // "ItemBag"
-constexpr uint32_t kNameItemEquip = 0x8052C388;    // "ItemEquip"
+const uint32_t kCharaManagerPtr = MKW_GADDR(8069766C);  // r13-0x5CF4
+const uint32_t kMenuShellPtr = MKW_GADDR(80697A78);     // r13-0x58E8: shell, contents +0x14[4], count +0x24
+const uint32_t kItemSrcBasePtr = MKW_GADDR(805F6630);   // ItemDataManage +8: item_src rows
+// item_src rows as the ALTB file lays them out (item/item_src.en.atb on RIUPAF, item/item_src.atb on RIUJAF; both 240
+// rows, ids 0..239 in order): RIUPAF 0x224 bytes, a UTF-16 name of 0x40 bytes at +0, the id at +0x40; RIUJAF 0xFC
+// bytes, a Shift-JIS name of 0x1A bytes at +0, the id at +0x1C.
+struct ItemSrcLayout { uint32_t rowSize, nameBytes, idOffset; };
+ItemSrcLayout ItemSrc() { return OpucText::Utf16() ? ItemSrcLayout{0x224, 0x40, 0x40} : ItemSrcLayout{0xFC, 0x1A, 0x1C}; }
+const uint32_t kPadNodeEnabled = MKW_GADDR(8068B240);   // u32 count; the pad node is **0x8068B23C (NumSelect::Update)
+const uint32_t kPadNodePtr = MKW_GADDR(8068B23C);
+const uint32_t kNameItemBag = MKW_GADDR(80695410);      // "ItemBag"
+const uint32_t kNameItemEquip = MKW_GADDR(8052C388);    // "ItemEquip"
 
 // A guest address with no code: the runtime registers the row-scroll native here so the game's widget code can
 // call it through widget +0x108 like any guest callback.
 constexpr uint32_t kRowScrollCallback = 0x80003FF0;
 constexpr uint32_t kCountChosenCallback = 0x80003FE0;  // the Dev number window's onChosen(count, list)
-constexpr uint32_t kTryBeginDrop = 0x80172E58;     // AquaDesignerMenuItem::TryBeginDrop(self): the pause count window
-constexpr uint32_t kOnDropCountChosen = 0x8017334C; // (count, list): count 0 = unlock only
-constexpr uint32_t kDebugFlagIsEnabled = 0x80103DE4;
-constexpr uint32_t kFlagAllItemDrop = 0x8051D467;  // "all_item_drop"
+const uint32_t kTryBeginDrop = MKW_GADDR(80172E58);     // AquaDesignerMenuItem::TryBeginDrop(self): the pause count window
+const uint32_t kOnDropCountChosen = MKW_GADDR(8017334C); // (count, list): count 0 = unlock only
+const uint32_t kDebugFlagIsEnabled = MKW_GADDR(80103DE4);
+const uint32_t kFlagAllItemDrop = MKW_GADDR(8051D467);  // "all_item_drop"
 
 // Building the button (as ALAssembleHandler::Assemble 8033b130 / WindowSelect::Build 801ec32c do).
-constexpr uint32_t kWidgetButtonConstruct = 0x803E3828; // ALWidgetButton::Construct(obj, 0, skinId, drawStateFn)
-constexpr uint32_t kCreateDrawState = 0x801ED190;    // ALWidget::CreateDrawState
-constexpr uint32_t kAllocWidgetFile = 0x805E83EC;    // "ALWidgetImp.h" (ALWidgetButton::CreateImp's allocation)
-constexpr uint32_t kAllocWidgetFunc = 0x805E50B0;    // "CreateImpFunc"
-constexpr uint32_t kLookupObjectByFileId = 0x8033ADE8; // ALResource::LookupObjectByFileId(parent, fileId): Assemble
+const uint32_t kWidgetButtonConstruct = MKW_GADDR(803E3828); // ALWidgetButton::Construct(obj, 0, skinId, drawStateFn)
+const uint32_t kCreateDrawState = MKW_GADDR(801ED190);    // ALWidget::CreateDrawState
+const uint32_t kAllocWidgetFile = MKW_GADDR(805E83EC);    // "ALWidgetImp.h" (ALWidgetButton::CreateImp's allocation)
+const uint32_t kAllocWidgetFunc = MKW_GADDR(805E50B0);    // "CreateImpFunc"
+const uint32_t kLookupObjectByFileId = MKW_GADDR(8033ADE8); // ALResource::LookupObjectByFileId(parent, fileId): Assemble
 constexpr uint32_t kButtonSubLayout = 0xA00210;      // WBC6's Assemble / WidgetNormalMotion (TopMenuAdvInfo)
-constexpr uint32_t kSetOwner = 0x8040C2E8;           // ALWidget::SetOwner(widget, owner)
-constexpr uint32_t kSetStateMotion = 0x803FFE58;     // ALWidget::SetStateMotion(widget, state, clip)
-constexpr uint32_t kApplyDefaultTextStyle = 0x8017DA24; // AquaDesigner::ApplyDefaultTextStyle(textHandle, font)
-constexpr uint32_t kGetFontOrDefault = 0x801818FC;   // AquaDesignerMenuContent::GetFontOrDefault(shell)
+const uint32_t kSetOwner = MKW_GADDR(8040C2E8);           // ALWidget::SetOwner(widget, owner)
+const uint32_t kSetStateMotion = MKW_GADDR(803FFE58);     // ALWidget::SetStateMotion(widget, state, clip)
+const uint32_t kApplyDefaultTextStyle = MKW_GADDR(8017DA24); // AquaDesigner::ApplyDefaultTextStyle(textHandle, font)
+const uint32_t kGetFontOrDefault = MKW_GADDR(801818FC);   // AquaDesignerMenuContent::GetFontOrDefault(shell)
 // The Dev list (as AquaDesignerPauseInfo::DoDecision 8015c9a0 builds Stone Monuments).
-constexpr uint32_t kConstructStele = 0x801E345C;     // AquaDesignerSlateList::ConstructStele(obj 0x114)
-constexpr uint32_t kSteleVtable = 0x805AC73C;
+const uint32_t kConstructStele = MKW_GADDR(801E345C);     // AquaDesignerSlateList::ConstructStele(obj 0x114)
+const uint32_t kSteleVtable = MKW_GADDR(805AC73C);
 constexpr uint32_t kTextListVtableSize = 0x5C;
 constexpr uint32_t kDevPageVtable = 0x80002500;      // low memory, after the fake bag block (0x80002000-0x800024FF)
-constexpr uint32_t kCreateListData = 0x801E0324;
-constexpr uint32_t kPushContent = 0x8018212C;        // MenuShell::PushContent(shell, content)
-constexpr uint32_t kScreenPushCurrent = 0x803C2D44;
-constexpr uint32_t kScreenSetCurrentScene = 0x803C2E04;
-constexpr uint32_t kScreenPopCurrent = 0x803C2D74;
-constexpr uint32_t kSceneStackIndex = 0x80696CB8;    // r13-0x66A8
-constexpr uint32_t kSceneStack = 0x8068C278;
-constexpr uint32_t kCurrentScene = 0x806987D0;       // r13-0x4B90
+const uint32_t kCreateListData = MKW_GADDR(801E0324);
+const uint32_t kPushContent = MKW_GADDR(8018212C);        // MenuShell::PushContent(shell, content)
+const uint32_t kScreenPushCurrent = MKW_GADDR(803C2D44);
+const uint32_t kScreenSetCurrentScene = MKW_GADDR(803C2E04);
+const uint32_t kScreenPopCurrent = MKW_GADDR(803C2D74);
+const uint32_t kSceneStackIndex = MKW_GADDR(80696CB8);    // r13-0x66A8
+const uint32_t kSceneStack = MKW_GADDR(8068C278);
+const uint32_t kCurrentScene = MKW_GADDR(806987D0);       // r13-0x4B90
 // Natives at code-free guest addresses, called by the game through the Dev list's vtable.
 constexpr uint32_t kDevPageDecision = 0x80003FA0;
 constexpr uint32_t kDevPageOnReactivate = 0x80003FB0;
@@ -165,12 +181,12 @@ constexpr uint32_t kDevPageShowDetail = 0x80003FD0;
 // UC1 id plays at the same instruction (3 to 31 sites each, no disagreement).
 constexpr uint32_t kSeOpen = 0x20000F1E;
 constexpr uint32_t kPanelBaseLayout = 0xA002D7;      // SlateList.aar PanelBase: the list scroll bar and EXPL
-constexpr uint32_t kCreateRootContainer = 0x8037D8AC; // ALNode::CreateRootContainer() -> handle
-constexpr uint32_t kPagerConstruct = 0x80183718;     // MenuListPager::Construct(pager 0x30)
-constexpr uint32_t kPagerBindBarNodes = 0x8018379C;  // (pager, SBAR, BARU, BARD, BARC handles)
-constexpr uint32_t kPagerReset = 0x8018385c;         // (pager, top, visible, total)
-constexpr uint32_t kPagerScrollUp = 0x80183900;      // (pager, step): thumb, arrow nudge, SE
-constexpr uint32_t kPagerScrollDown = 0x80183B2C;
+const uint32_t kCreateRootContainer = MKW_GADDR(8037D8AC); // ALNode::CreateRootContainer() -> handle
+const uint32_t kPagerConstruct = MKW_GADDR(80183718);     // MenuListPager::Construct(pager 0x30)
+const uint32_t kPagerBindBarNodes = MKW_GADDR(8018379C);  // (pager, SBAR, BARU, BARD, BARC handles)
+const uint32_t kPagerReset = MKW_GADDR(8018385C);         // (pager, top, visible, total)
+const uint32_t kPagerScrollUp = MKW_GADDR(80183900);      // (pager, step): thumb, arrow nudge, SE
+const uint32_t kPagerScrollDown = MKW_GADDR(80183B2C);
 constexpr uint32_t kDevPager = 0x80002560;           // low memory, after the Dev list vtable copy (0x80002500..55B)
 constexpr uint32_t kNameSBAR = 0x52414253, kNameBARU = 0x55524142, kNameBARD = 0x44524142, kNameBARC = 0x43524142;
 constexpr uint32_t kNameEXPL = 0x4C505845;
@@ -247,9 +263,10 @@ uint32_t HandleOf(const CpuContext& c, uint32_t node) {
 
 uint32_t Alloc(const CpuContext& c, uint32_t size) { return Call(c, kAlloc, {size, kAllocFile, kAllocFunc, 0x80}); }
 
-uint32_t WriteScratchWide(const CpuContext& c, std::u16string_view s) {
-    const uint32_t at = OpucGuest::ScratchBelow(c, static_cast<uint32_t>(s.size() * 2 + 2));
-    OpucGuest::WriteWide(at, s);
+// A game text in scratch memory below the caller's stack, in the release's encoding (game_text.h).
+uint32_t WriteScratchText(const CpuContext& c, std::u16string_view s) {
+    const uint32_t at = OpucGuest::ScratchBelow(c, OpucText::ByteSize(s));
+    OpucText::Write(at, s);
     return at;
 }
 
@@ -260,7 +277,7 @@ void PlaySe(const CpuContext& c, uint32_t id) { Call(c, kSePlayId, {id}); }
 void SetLabel(const CpuContext& c, uint32_t textNode, uint32_t textHandle, std::u16string_view text) {
     VCall(c, Memory::Read32(textNode + 0x78), 0x6C);
     VCall(c, textNode, 0xD0);
-    Call(c, kPrintfW, {textHandle, WriteScratchWide(c, text)});
+    Call(c, kPrintfW, {textHandle, WriteScratchText(c, text)});
 }
 
 // The transform at node +0x54: position x +0x10 / y +0x14; dirty marking as AquaDesignerItemList::BuildGrid does.
@@ -274,20 +291,26 @@ void MoveNodeY(const CpuContext& c, uint32_t node, float y) {
 }
 
 // --- item list ----------------------------------------------------------------------------------------------------
-uint32_t ItemRow(uint32_t id) { return Memory::Read32(kItemSrcBasePtr) + id * kItemSrcRowSize; }
+uint32_t ItemRow(uint32_t id) { return Memory::Read32(kItemSrcBasePtr) + id * ItemSrc().rowSize; }
 
-std::u16string ItemName(uint32_t id) { return OpucGuest::ReadWide(ItemRow(id), 31); }
+std::u16string ItemName(uint32_t id) { return OpucText::ReadField(ItemRow(id), ItemSrc().nameBytes - (OpucText::Utf16() ? 2 : 0)); }
 
-// Play tab devitems.js validItems: ids 1-249 whose name has no CJK / full-width characters (the 35 rows that keep a
-// Japanese name in the English table are cut content).
+// Play tab devitems.js validItems: ids 1-249 whose name has no CJK / full-width characters (UC1: the 35 rows that keep
+// a Japanese name in the English table are cut content; RIUPAF's English table keeps one, row 84 虹の宝玉). RIUJAF's
+// names are all Japanese, so there the same cut rows are left out by id.
+constexpr uint32_t kCutItemsJa[] = {84};  // item_src.en.atb rows with a Japanese name on RIUPAF (besides row 0 無し)
 void BuildValidList() {
     g_valid.clear();
     if (!Memory::Read32(kItemSrcBasePtr)) return;
     for (uint32_t id = 1; id < 250; ++id) {
-        // item_src rows are ids 0..n-1 in order (RIUPAF: 240 rows, UC1: 250); stop at the first row past the table.
-        if (Memory::Read32(ItemRow(id) + 0x40) != id) break;
+        // item_src rows are ids 0..n-1 in order (RIUPAF / RIUJAF: 240 rows, UC1: 250); stop at the first row past the table.
+        if (Memory::Read32(ItemRow(id) + ItemSrc().idOffset) != id) break;
         const std::u16string name = ItemName(id);
         if (name.empty()) continue;
+        if (!OpucText::Utf16()) {
+            if (std::find(std::begin(kCutItemsJa), std::end(kCutItemsJa), id) == std::end(kCutItemsJa)) g_valid.push_back(id);
+            continue;
+        }
         const bool cjk = std::any_of(name.begin(), name.end(), [](char16_t ch) {
             return (ch >= 0x3000 && ch <= 0x9FFF) || (ch >= 0xFF00 && ch <= 0xFFEF);
         });
@@ -359,8 +382,8 @@ bool DevPageOpen() {
 // answered in OpucDev_SetTableText.
 bool OurKind(uint32_t kind) { return kind == kCheatsKind || kind == kDebugKind; }
 const char16_t* KindLabel(uint32_t kind) {
-    return kind == kCheatsKind ? OpucLang::Pick({u"Cheats", u"Astuces", u"Cheats", u"Trucchi", u"Trucos"})
-                               : OpucLang::Pick({u"Debug", u"Débogage", u"Debug", u"Debug", u"Depuración"});
+    return kind == kCheatsKind ? OpucLang::Pick({u"Cheats", u"Astuces", u"Cheats", u"Trucchi", u"Trucos", u"チート"})
+                               : OpucLang::Pick({u"Debug", u"Débogage", u"Debug", u"Debug", u"Depuración", u"デバッグ"});
 }
 TopButton& ButtonOf(uint32_t kind) { return g_topButtons[kind - kCheatsKind]; }
 
@@ -530,7 +553,7 @@ uint32_t CreateItemsPage(const CpuContext& c) {
     if (g_valid.empty()) BuildValidList();
     g_top = 0;
     FillBag(c);
-    const uint32_t obj = Alloc(c, kMenuItemSize);
+    const uint32_t obj = Alloc(c, MenuItemSize());
     g_devItem = obj;  // before Construct: its build may call CreateItemList right away
     g_devList = 0;
     const uint32_t content = obj ? Call(c, kMenuItemConstruct, {obj, 3, 0, 0x5C}) : 0;
@@ -688,7 +711,7 @@ extern "C" void OpucDev_PushTableRow(CpuContext* ctx) {
         const uint32_t kind = g_titleKind;
         g_titleKind = 0;
         const CpuContext c = *ctx;
-        Call(c, kBreadcrumbPush, {WriteScratchWide(c, KindLabel(kind)), ButtonOf(kind).txtmHandle, c.gpr[6], c.gpr[7]});
+        Call(c, kBreadcrumbPush, {WriteScratchText(c, KindLabel(kind)), ButtonOf(kind).txtmHandle, c.gpr[6], c.gpr[7]});
         return;
     }
     GuestFunctions::NextTranslation(kPushTableRow)(ctx);
@@ -709,7 +732,7 @@ REGISTER_NATIVE_WRAPPER_AS(0x80182884, OpucDev_PushTableRow, "OpucDev_PushTableR
 // nearer than the row's NAME (SetDrawKey 8034edf0 keeps key >> 4 as a u16 at draw state +2; ALDrawList::Insert
 // 803b7720 draws high keys first), AddChild to the layout root and SetParent under NAME, the position written into
 // the posture (+0x54: +0x10 x, dirty bits as AquaDesignerItemList::BuildGrid), its own alpha, SetEnable.
-constexpr uint32_t kTextCreate = 0x803D053C;
+const uint32_t kTextCreate = MKW_GADDR(803D053C);
 
 static uint32_t CreateValueNode(const CpuContext& c, uint32_t layoutRoot, uint32_t nameNode, float x) {
     if (!nameNode || !layoutRoot) return 0;
@@ -746,7 +769,10 @@ static uint32_t CreateValueNode(const CpuContext& c, uint32_t layoutRoot, uint32
 }
 
 // The value's text and colour. A solid font colour is what ALText::PropSetFontColor 803d64b8 writes into the
-// ALTextGC (node +0x78): upper +0x108 = lower +0x118 (RGBA floats), gradient +0x104 = 0, dirty +0x101 = 1.
+// ALTextGC (node +0x78): upper +0x108 = lower +0x118 (RGBA floats), gradient +0x104 = 0, dirty +0x101 = 1. RIUJAF's
+// ALTextGC keeps these fields 0xC lower (+0xFC, +0x10C, +0xF8, +0xF5: its font-colour setters, e.g. 80171d24, and
+// AquaDesigner::ApplyDefaultTextStyle 8017a3a4 against RIUPAF 8017da24, which writes +0x101 / +0x103 / +0x160 where
+// RIUJAF writes +0xF5 / +0xF7 / +0x154).
 static void SetValueText(const CpuContext& c, uint32_t h, std::u16string_view text, uint32_t rgb) {
     const uint32_t n = h ? Memory::Read32(h) : 0;
     if (!n) return;
@@ -760,12 +786,13 @@ static void SetValueText(const CpuContext& c, uint32_t h, std::u16string_view te
     if (!gs) return;
     const float col[4] = {rgb ? ((rgb >> 16) & 255) / 255.f : 1.f, rgb ? ((rgb >> 8) & 255) / 255.f : 1.f,
                           rgb ? (rgb & 255) / 255.f : 1.f, 1.f};
+    const uint32_t shift = OpucText::Utf16() ? 0 : 0xC;
     for (int i = 0; i < 4; ++i) {
-        Memory::WriteFloat32(gs + 0x108 + 4 * i, col[i]);
-        Memory::WriteFloat32(gs + 0x118 + 4 * i, col[i]);
+        Memory::WriteFloat32(gs + 0x108 - shift + 4 * i, col[i]);
+        Memory::WriteFloat32(gs + 0x118 - shift + 4 * i, col[i]);
     }
-    Memory::Write8(gs + 0x104, 0);
-    Memory::Write8(gs + 0x101, 1);
+    Memory::Write8(gs + 0x104 - shift, 0);
+    Memory::Write8(gs + 0x101 - shift, 1);
 }
 
 static void GiveOpenMotion(const CpuContext& c, uint32_t widget, uint32_t clip) {
@@ -834,7 +861,7 @@ static void RefreshListRows(const CpuContext& c, uint32_t self) {
                 GiveOpenMotion(c, button, kSlateRowOpenClip);
                 st->faded[i] = false;
             }
-            SetTextHandle(c, nameHandle, r ? std::u16string_view(r->label) : std::u16string_view(OpucLang::Pick({u"None", u"Aucun", u"Keine", u"Nessuno", u"Ninguno"})));
+            SetTextHandle(c, nameHandle, r ? std::u16string_view(r->label) : std::u16string_view(OpucLang::Pick({u"None", u"Aucun", u"Keine", u"Nessuno", u"Ninguno", u"なし"})));
             if (nameHandle) VCall(c, Memory::Read32(nameHandle), 0xE4, {1});
             VCall(c, button, 0xE4, {1});   // enabled again after a decision disabled it
             SetValueText(c, st->valu[i], r ? r->value : std::u16string(), r ? r->rgb : 0);
@@ -852,8 +879,27 @@ extern "C" void OpucDev_PageRefreshRows(CpuContext* ctx) {
 }
 REGISTER_NATIVE_FUNCTION_AS(0x80003FC0, OpucDev_PageRefreshRows, "OpucDev_PageRefreshRows");
 
+// Japanese text (no spaces): at most `max` columns per line, a full-width character counting 2, broken after 、。・）
+// when the line is near full, else at the column limit.
+static std::u16string WrapTextJa(std::u16string_view t, size_t max) {
+    auto cols = [](char16_t ch) -> size_t { return ch < 0x80 || (ch >= 0xFF61 && ch <= 0xFF9F) ? 1 : 2; };
+    std::u16string out;
+    size_t width = 0;
+    for (size_t i = 0; i < t.size(); ++i) {
+        const char16_t ch = t[i];
+        if (ch == u'\n') { out += ch; width = 0; continue; }
+        if (width + cols(ch) > max) { out += u'\n'; width = 0; }
+        out += ch;
+        width += cols(ch);
+        const bool stop = ch == u'、' || ch == u'。' || ch == u'・' || ch == u'）' || ch == u'：';
+        if (stop && width + 8 > max && i + 1 < t.size()) { out += u'\n'; width = 0; }
+    }
+    return out;
+}
+
 // Break a help line at spaces to at most `max` characters per line (Play tab pauseext.js wrap).
 static std::u16string WrapText(std::u16string_view t, size_t max) {
+    if (!OpucText::Utf16()) return WrapTextJa(t, max);
     std::u16string out, line;
     size_t i = 0;
     while (i <= t.size()) {
@@ -880,7 +926,7 @@ static void ShowListDetail(const CpuContext& c, uint32_t self, uint32_t visibleR
     if (!st || !expl) return;
     const uint32_t record = visibleRow + Memory::Read32(self + 0xD0);
     std::u16string text = record < st->rows.size() ? st->rows[record].desc : std::u16string();
-    if (text.empty()) text = st->rows.empty() ? std::u16string(OpucLang::Pick({u"None set yet.", u"Rien pour l\u2019instant.", u"Noch nichts vorhanden.", u"Ancora niente.", u"Nada todavía."})) : st->page->help;
+    if (text.empty()) text = st->rows.empty() ? std::u16string(OpucLang::Pick({u"None set yet.", u"Rien pour l\u2019instant.", u"Noch nichts vorhanden.", u"Ancora niente.", u"Nada todavía.", u"まだ何もありません。"})) : st->page->help;
     std::u16string escaped;
     for (char16_t ch : WrapText(text, 50)) {
         if (ch == u'%') escaped.push_back(u'%');
@@ -957,7 +1003,7 @@ extern "C" void OpucDev_PageDecision(CpuContext* ctx) {
     if (row.open) {
         st->stack.push_back(st->page);
         st->page = row.open();
-        Call(c, kBreadcrumbPush, {WriteScratchWide(c, row.label), nameHandle, 0x66, 0});
+        Call(c, kBreadcrumbPush, {WriteScratchText(c, row.label), nameHandle, 0x66, 0});
         ShowLevel(c, self);
         PlaySe(c, kSeOpen);
         RT_LOG(RT_TAG_HLE) << "[opuc] dev menu: opened \"" << std::string(row.label.begin(), row.label.end()) << "\" ("
@@ -976,7 +1022,7 @@ extern "C" void OpucDev_PageDecision(CpuContext* ctx) {
     if (!sub) return;
     st->returnRow = static_cast<int>(visibleRow);
     Call(c, kPushContent, {Memory::Read32(kMenuShellPtr), sub});
-    Call(c, kBreadcrumbPush, {WriteScratchWide(c, row.label), nameHandle, 0x66, 0});
+    Call(c, kBreadcrumbPush, {WriteScratchText(c, row.label), nameHandle, 0x66, 0});
     PlaySe(c, kSeOpen);
 }
 REGISTER_NATIVE_FUNCTION_AS(0x80003FA0, OpucDev_PageDecision, "OpucDev_PageDecision");
@@ -1023,7 +1069,7 @@ REGISTER_NATIVE_FUNCTION_AS(0x80003FB0, OpucDev_PageOnReactivate, "OpucDev_PageO
 extern "C" void OpucDev_ListOnOpen(CpuContext* ctx) {
     const uint32_t self = ctx->gpr[3];
     const CpuContext c = *ctx;
-    GuestFunctions::NextTranslation(0x801E0C3C)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(801E0C3C))(ctx);
     ListState* st = ListOf(self);
     if (!st || st->returnRow < 0) return;
     const uint32_t row = static_cast<uint32_t>(st->returnRow);
@@ -1045,7 +1091,7 @@ extern "C" void OpucDev_ShellBack(CpuContext* ctx) {
     const uint32_t top = n ? Memory::Read32(shell + 0x14 + 4 * (n - 1)) : 0;
     ListState* st = ListOf(top);
     if (!st || st->stack.empty()) {
-        GuestFunctions::NextTranslation(0x80182384)(ctx);
+        GuestFunctions::NextTranslation(MKW_GADDR(80182384))(ctx);
         return;
     }
     const CpuContext c = *ctx;
@@ -1149,13 +1195,16 @@ extern "C" void OpucDev_NumSelectConstruct(CpuContext* ctx) {
         // r6 max, r7 min (the start value), r8 the count callback (OnDropCountChosen -> ours), r10 the wchar_t
         // text (printed with ALText::PrintfW).
         ctx->gpr[8] = kCountChosenCallback;
-        std::u16string text = OpucLang::Pick({u"Add how many?", u"Combien veux-tu en ajouter ?", u"Wie viele möchtest du hinzufügen?", u"Quanti ne vuoi aggiungere?", u"¿Cuántos quieres añadir?"});
+        std::u16string text = OpucLang::Pick({u"Add how many?", u"Combien veux-tu en ajouter ?", u"Wie viele möchtest du hinzufügen?", u"Quanti ne vuoi aggiungere?", u"¿Cuántos quieres añadir?", u"いくつ追加しますか？"});
         text.push_back(u'\n');
         for (char16_t ch : ItemName(g_selectId)) {
             if (ch == u'%') text.push_back(u'%');
             text.push_back(ch);
         }
-        OpucGuest::WriteWide(TextBuf(), text.substr(0, 0xFE));
+        // The buffer holds 0x200 bytes (TextBuf); the release's encoding (UTF-16 RIUPAF, Shift-JIS RIUJAF).
+        text = text.substr(0, 0xFE);
+        while (OpucText::ByteSize(text) > 0x200) text.pop_back();
+        OpucText::Write(TextBuf(), text);
         ctx->gpr[6] = 99;
         ctx->gpr[7] = 1;
         ctx->gpr[10] = TextBuf();
@@ -1241,25 +1290,26 @@ REGISTER_NATIVE_FUNCTION_AS(0x80003FF0, OpucDev_RowScroll, "OpucDev_RowScroll");
 
 // The button's Normal clip (0xA00210, WBC6's TopMenuAdvInfo sub-layout) carries TableText PauseMenuText row 6
 // ("Information"), which is applied again
-// whenever the button's clips bind (seen on every open). For the Cheats / Debug buttons' TXTM, print their label.
+// whenever the button's clips bind (seen on every open). For the Cheats / Debug buttons' TXTM, print their label
+// instead of the table text (the property's SetValue is skipped, so the table is not loaded either).
 extern "C" void OpucDev_SetTableText(CpuContext* ctx) {
     // Recognised from the node itself, never from a saved pointer: after the pause closes, its nodes are freed and
     // the addresses come back for other layouts' TXTM nodes. The label is a TXTM whose parent (+0x48) is a WBC7 with
     // decision kind 8 or a WBC8 with kind 9 (the camp hub's own WBC0-9 carry kind = their index).
-    const uint32_t node = ctx->gpr[3];
+    const uint32_t node = ctx->gpr[4];
     const uint32_t parent = Memory::Read32(node + 0x48);
     const bool parentOk = Memory::Read32(node + 0x58) == kTxtm && parent >= 0x80000000u && parent < 0x94000000u;
     const uint32_t name = parentOk ? Memory::Read32(parent + 0x58) : 0;
     const uint32_t kind = parentOk ? Memory::Read32(parent + 0x140) : 0;
     const bool ours = (name == kWbc7 && kind == kCheatsKind) || (name == kWbc8 && kind == kDebugKind);
     if (!ours) {
-        GuestFunctions::NextTranslation(kSetTableText)(ctx);
+        GuestFunctions::NextTranslation(kTableTextPropSet)(ctx);
         return;
     }
     const CpuContext c = *ctx;
     SetLabel(c, node, HandleOf(c, node), KindLabel(kind));
 }
-REGISTER_NATIVE_WRAPPER_AS(0x803D0618, OpucDev_SetTableText, "OpucDev_SetTableText");
+REGISTER_NATIVE_WRAPPER_AS(0x803D5FFC, OpucDev_SetTableText, "OpucDev_SetTableText");
 
 // The pause has closed: run the Dev grants as the ground-pickup grant does (showUi 1, overflow 1: the "Got %ls"
 // line, "Too many items!", picture book, item-get scripts, pallet refresh), now in the field's context.
@@ -1321,9 +1371,9 @@ void TestWarp(const CpuContext& c) {
     const uint32_t args = OpucGuest::ScratchBelow(c, 0x30);
     auto sq = [&](int i, float f) { Memory::WriteFloat32(args + 8 * i, f); Memory::Write32(args + 8 * i + 4, 3); };
     sq(0, v[0]); sq(1, v[1]); sq(2, v[2]);
-    Call(c, 0x800A5474, {args, args + 8, args + 16});
+    Call(c, MKW_GADDR(800A5474), {args, args + 8, args + 16});
     sq(0, 0); sq(1, v[3]); sq(2, 0);
-    Call(c, 0x800A55A8, {args, args + 8, args + 16});
+    Call(c, MKW_GADDR(800A55A8), {args, args + 8, args + 16});
     RT_LOG(RT_TAG_HLE) << "[opuc] test warp to " << v[0] << ", " << v[1] << ", " << v[2] << " yaw " << v[3] << std::endl;
 }
 
@@ -1337,18 +1387,18 @@ bool g_sunnyPending = false;
 
 extern "C" void OpucDev_UpdateCampPointCheck(CpuContext* ctx) {
     const CpuContext c = *ctx;
-    GuestFunctions::NextTranslation(0x80042B24)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(80042B24))(ctx);
     static const bool giveHere = std::getenv("OPUC_TEST_GIVE") && !std::getenv("OPUC_TEST_WARP");
     if (giveHere) TestGive(c);
     if (!g_sunnyPending) return;
-    const uint32_t cm = Memory::Read32(kCharaManagerPtr), em = Memory::Read32(0x806976DCu);
+    const uint32_t cm = Memory::Read32(kCharaManagerPtr), em = Memory::Read32(MKW_GADDR(806976DC));
     static int logged = 0;
     if (logged++ % 120 == 0)
         RT_LOG(RT_TAG_HLE) << "[opuc] test sunny: cm+0x78=0x" << std::hex << (cm ? Memory::Read32(cm + 0x78) : 0)
                            << " em+0x40=" << (em ? Memory::Read8(em + 0x40) : 0) << std::dec << std::endl;
     if (!cm || !em || (Memory::Read32(cm + 0x78) & 0x180) || Memory::Read8(em + 0x40)) return;
     g_sunnyPending = false;
-    Call(c, 0x800A0274, {em, 11990, 0, 1 /* Fst */, 1, 0, 0, 0});
+    Call(c, MKW_GADDR(800A0274), {em, 11990, 0, 1 /* Fst */, 1, 0, 0, 0});
     RT_LOG(RT_TAG_HLE) << "[opuc] test: queued event 11990 (board the Sunny)" << std::endl;
 }
 REGISTER_NATIVE_WRAPPER_AS(0x80042B24, OpucDev_UpdateCampPointCheck, "OpucDev_UpdateCampPointCheck");
@@ -1396,3 +1446,6 @@ extern "C" void OpucDev_MarkSeenInMenu(CpuContext* ctx) {
     GuestFunctions::NextTranslation(kMarkSeenInMenu)(ctx);
 }
 REGISTER_NATIVE_WRAPPER_AS(0x800F69F0, OpucDev_MarkSeenInMenu, "OpucDev_MarkSeenInMenu");
+
+#undef OPUC_NATIVE_GATE
+#define OPUC_NATIVE_GATE true

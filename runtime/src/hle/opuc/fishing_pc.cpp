@@ -12,6 +12,7 @@
 //     a sharp upward tug hooks; horizontal = the lean); the hook key with A held in the wind-up plays the rod throw.
 // CharaFishing is found by wrapping CharaFishing::Update and caching r3.
 #include "fishing_pc.h"
+#include "game_text.h"
 
 #include "hle_stubs.h"
 #include "abi_bridge.h"
@@ -33,10 +34,15 @@
 #include <string_view>
 #include <utility>
 
+// PC additions that patch the game's own menus, texts or fishing: registered only for releases they were written
+// for (recomp.yml runtime.disabled_features: pc_game_features). Restored at the end of the file (unity builds).
+#undef OPUC_NATIVE_GATE
+#define OPUC_NATIVE_GATE OPUC_RELEASE_FEATURE(pc_game_features)
+
 namespace OpucFishing {
 namespace {
 
-constexpr uint32_t kCharaFishingUpdate = 0x80038200;
+const uint32_t kCharaFishingUpdate = MKW_GADDR(80038200);
 
 bool GuestPtr(uint32_t p) { return (p >= 0x80000000u && p < 0x81800000u) || (p >= 0x90000000u && p < 0x94000000u); }  // MEM1, MEM2
 float F32(uint32_t at) { const uint32_t b = Memory::Read32(at); float f; std::memcpy(&f, &b, 4); return f; }
@@ -140,6 +146,8 @@ DevSwitches& Dev() {
 }
 
 bool Frame(const PadIn& in, int n, std::vector<V3>& samples, PadOut& out) {
+    out = PadOut{};
+    if (!OPUC_RELEASE_FEATURE(pc_game_features)) return false;  // PC fishing is not hooked in this release
     g_frame++;
     if (!g.traceInit) {
         g.traceInit = true;
@@ -240,12 +248,12 @@ namespace OpucFishing {
 namespace {
 
 using OpucGuest::Call;
-constexpr uint32_t kFindMenuByName = 0x8007BBA8;  // AquaDesigner::FindMenuByName(const char*)
-constexpr uint32_t kWinDispInfoName = 0x8050F7C6; // "WinDispInfo"
-constexpr uint32_t kPushLine = 0x801A0D58;       // AquaDesignerInformation::PushLine(self, fmt, rgba[4], icon)
-constexpr uint32_t kRemapMsgId = 0x80104064;     // Project::RemapMsgId(id)
-constexpr uint32_t kFindFishPrm = 0x800FC43C;    // ItemDataManage::FindFishPrm(self, itemId)
-constexpr uint32_t kItemDataManage = 0x805F6628;
+const uint32_t kFindMenuByName = MKW_GADDR(8007BBA8);  // AquaDesigner::FindMenuByName(const char*)
+const uint32_t kWinDispInfoName = MKW_GADDR(8050F7C6); // "WinDispInfo"
+const uint32_t kPushLine = MKW_GADDR(801A0D58);       // AquaDesignerInformation::PushLine(self, fmt, rgba[4], icon)
+const uint32_t kRemapMsgId = MKW_GADDR(80104064);     // Project::RemapMsgId(id)
+const uint32_t kFindFishPrm = MKW_GADDR(800FC43C);    // ItemDataManage::FindFishPrm(self, itemId)
+const uint32_t kItemDataManage = MKW_GADDR(805F6628);
 
 // A line on the INFORMATION list (left), as the Play tab's assist messages: PushLine prints the text through
 // ALText::PrintfW, so '%' is doubled.
@@ -255,10 +263,11 @@ void Inform(const CpuContext& c, std::u16string_view text, uint32_t rgb) {
     const uint32_t info = GuestPtr(win) ? Memory::Read32(win + 0x30) : 0;  // apParts[7]
     if (g.trace) RT_LOG(RT_TAG_HLE) << "[opuc] fishing: inform (win 0x" << std::hex << win << " info 0x" << info << std::dec << ")" << std::endl;
     if (!GuestPtr(info)) return;
-    std::u16string t;
-    for (char16_t ch : text) { if (ch == u'%') t.push_back(u'%'); t.push_back(ch); }
+    // In the release's encoding (game_text.h): UTF-16 on RIUPAF, Shift-JIS on RIUJAF; at most 0x100 bytes.
+    std::u16string t = OpucText::EscapePercent(text).substr(0, 120);
+    while (OpucText::ByteSize(t) > 0x100) t.pop_back();
     const uint32_t buf = OpucGuest::ScratchBelow(c, 0x120);
-    OpucGuest::WriteWide(buf, t.substr(0, 120));
+    OpucText::Write(buf, t);
     const uint32_t rgba = buf + 0x100;
     const float col[4] = {((rgb >> 16) & 255) / 255.f, ((rgb >> 8) & 255) / 255.f, (rgb & 255) / 255.f, 1.f};
     for (int i = 0; i < 4; ++i) { uint32_t b; std::memcpy(&b, &col[i], 4); Memory::Write32(rgba + 4 * i, b); }
@@ -299,16 +308,16 @@ std::vector<std::pair<double, double>> BiteBands(const CpuContext& c, uint32_t w
 // (pause, catch scene) and goes with it. A DataUpdateReady with flag 0x80 rebuilds that layout and frees what hangs
 // under it, so the assist is released before and rebuilt after it; BeginOrEnd(end) releases it too.
 // UC2 SDA globals (RIUPAF sbss offsets from r13; each one is mapped on its own):
-constexpr uint32_t kSceneDepth = 0x80696CB8;     // r13-0x66A8
-constexpr uint32_t kSceneCurrent = 0x806987D0;   // r13-0x4B90
-constexpr uint32_t kMenuShellSlot = 0x80697A6C;  // r13-0x58F4
-constexpr uint32_t kLookupObjectByFileId = 0x8033ADE8;  // ALResource::LookupObjectByFileId(parent, fileId)
-constexpr uint32_t kPushCurrent = 0x803C2D44, kPopCurrent = 0x803C2D74, kSetCurrentScene = 0x803C2E04;
-constexpr uint32_t kGaugeConstruct = 0x80189A28, kGaugeDestruct = 0x80189B5C, kGaugeBind = 0x80189BF0;
-constexpr uint32_t kGaugeSetValueBackAndLayout = 0x8018A9DC;
-constexpr uint32_t kSpriteCreate = 0x803C9A94, kSetTextureById = 0x803C8CBC, kSetCenterMode = 0x804E0394;
-constexpr uint32_t kSetPosXYRef = 0x80198E00, kGetById = 0x803D8D9C, kGetFrameWidth = 0x8017EF68;
-constexpr uint32_t kSetScaleX = 0x80381FC4, kGetFrameHeight = 0x8017EFEC, kTextureGetWidth = 0x8035EE3C;
+const uint32_t kSceneDepth = MKW_GADDR(80696CB8);     // r13-0x66A8
+const uint32_t kSceneCurrent = MKW_GADDR(806987D0);   // r13-0x4B90
+const uint32_t kMenuShellSlot = MKW_GADDR(80697A6C);  // r13-0x58F4
+const uint32_t kLookupObjectByFileId = MKW_GADDR(8033ADE8);  // ALResource::LookupObjectByFileId(parent, fileId)
+const uint32_t kPushCurrent = MKW_GADDR(803C2D44), kPopCurrent = MKW_GADDR(803C2D74), kSetCurrentScene = MKW_GADDR(803C2E04);
+const uint32_t kGaugeConstruct = MKW_GADDR(80189A28), kGaugeDestruct = MKW_GADDR(80189B5C), kGaugeBind = MKW_GADDR(80189BF0);
+const uint32_t kGaugeSetValueBackAndLayout = MKW_GADDR(8018A9DC);
+const uint32_t kSpriteCreate = MKW_GADDR(803C9A94), kSetTextureById = MKW_GADDR(803C8CBC), kSetCenterMode = MKW_GADDR(804E0394);
+const uint32_t kSetPosXYRef = MKW_GADDR(80198E00), kGetById = MKW_GADDR(803D8D9C), kGetFrameWidth = MKW_GADDR(8017EF68);
+const uint32_t kSetScaleX = MKW_GADDR(80381FC4), kGetFrameHeight = MKW_GADDR(8017EFEC), kTextureGetWidth = MKW_GADDR(8035EE3C);
 constexpr uint32_t kBlankTex = 0xA0FFF0;  // a transparent 8 x 8 picture served by pc_pictures.cpp's LoadById hook
 constexpr uint32_t kGaugeMem = 0x80002600;  // 3 StatusGauges of 0x74, 0x80 apart (low-memory gap, see dev_menu.cpp)
 constexpr uint32_t kGaugeSP = 0xA00458, kGaugeHP = 0xA00457;
@@ -420,7 +429,7 @@ void HudBuild(const CpuContext& c, uint32_t winfish) {
     Call(c, kSetCurrentScene, {Memory::Read32(screen)});
     const uint32_t depth = Memory::Read32(kSceneDepth) - 1;
     Memory::Write32(kSceneDepth, depth);
-    Memory::Write32(0x8068C278 + depth * 4, Memory::Read32(kSceneCurrent));
+    Memory::Write32(MKW_GADDR(8068C278) + depth * 4, Memory::Read32(kSceneCurrent));
     Memory::Write32(kSceneCurrent, Memory::Read32(Memory::Read32(Memory::Read32(kMenuShellSlot) + 4)));
 
     const uint32_t ids[3] = {kGaugeSP, kGaugeSP, kGaugeHP};
@@ -471,7 +480,7 @@ void HudBuild(const CpuContext& c, uint32_t winfish) {
         ScaleNode(c, hud.needle.node, 0.5f, 0.5f);
     }
 
-    Memory::Write32(kSceneCurrent, Memory::Read32(0x8068C278 + Memory::Read32(kSceneDepth) * 4));
+    Memory::Write32(kSceneCurrent, Memory::Read32(MKW_GADDR(8068C278) + Memory::Read32(kSceneDepth) * 4));
     Memory::Write32(kSceneDepth, Memory::Read32(kSceneDepth) + 1);
     Call(c, kPopCurrent);
     hud.layout = layout;
@@ -632,17 +641,17 @@ const char16_t* MsgText(Msg m) {
         case kMsgNoReach:
             return OpucLang::Pick({u"No fish here bites within this line", u"Aucun poisson ne mord à portée de cette ligne",
                                    u"Hier beißt kein Fisch in Reichweite dieser Leine", u"Nessun pesce abbocca entro questa lenza",
-                                   u"Ningún pez pica al alcance de este sedal"});
+                                   u"Ningún pez pica al alcance de este sedal", u"この釣り糸の届く範囲では魚がかかりません"});
         case kMsgNoReachHint:
             return OpucLang::Pick({u"(Fishing Line Upgrade at Development)", u"(Ligne - Amélioration 1 dans Inventer)",
                                    u"(Angelleine-Upgrade bei Entwicklung)", u"(Potenziamento lenza in Costruzione)",
-                                   u"(Mejora de sedal en Desarrollo)"});
-        case kMsgTooWeak: return OpucLang::Pick({u"Too weak - no cast", u"Trop faible - pas de lancer", u"Zu schwach - kein Wurf", u"Troppo debole - nessun lancio", u"Demasiado débil - sin lanzamiento"});
-        case kMsgSnapped: return OpucLang::Pick({u"The line snapped - cast shorter", u"La ligne a cassé - lance moins loin", u"Die Leine ist gerissen - wirf kürzer", u"La lenza si è spezzata - lancia più corto", u"El sedal se rompió - lanza más corto"});
-        case kMsgGround: return OpucLang::Pick({u"The float landed on the ground", u"Le flotteur est tombé sur la terre ferme", u"Der Schwimmer ist an Land gelandet", u"Il galleggiante è finito a terra", u"El flotador cayó en tierra"});
-        case kMsgNoFish: return OpucLang::Pick({u"No fish here - cast somewhere else", u"Pas de poisson ici - lance ailleurs", u"Hier gibt es keine Fische - wirf woanders aus", u"Niente pesci qui - lancia altrove", u"Aquí no hay peces - lanza en otro sitio"});
-        case kMsgTooEarly: return OpucLang::Pick({u"Too early - that was a nibble", u"Trop tôt - ce n\u2019était qu\u2019une touche", u"Zu früh - das war nur ein Anknabbern", u"Troppo presto - era solo un assaggio", u"Demasiado pronto - solo era un mordisqueo"});
-        case kMsgNothing: return OpucLang::Pick({u"Nothing on the hook yet", u"Rien à l\u2019hameçon pour l\u2019instant", u"Noch nichts am Haken", u"Ancora niente all\u2019amo", u"Todavía no hay nada en el anzuelo"});
+                                   u"(Mejora de sedal en Desarrollo)", u"（【開発】で釣り糸強化）"});
+        case kMsgTooWeak: return OpucLang::Pick({u"Too weak - no cast", u"Trop faible - pas de lancer", u"Zu schwach - kein Wurf", u"Troppo debole - nessun lancio", u"Demasiado débil - sin lanzamiento", u"弱すぎて投げられません"});
+        case kMsgSnapped: return OpucLang::Pick({u"The line snapped - cast shorter", u"La ligne a cassé - lance moins loin", u"Die Leine ist gerissen - wirf kürzer", u"La lenza si è spezzata - lancia più corto", u"El sedal se rompió - lanza más corto", u"釣り糸が切れた　もっと近くに投げよう"});
+        case kMsgGround: return OpucLang::Pick({u"The float landed on the ground", u"Le flotteur est tombé sur la terre ferme", u"Der Schwimmer ist an Land gelandet", u"Il galleggiante è finito a terra", u"El flotador cayó en tierra", u"ウキが地面に落ちました"});
+        case kMsgNoFish: return OpucLang::Pick({u"No fish here - cast somewhere else", u"Pas de poisson ici - lance ailleurs", u"Hier gibt es keine Fische - wirf woanders aus", u"Niente pesci qui - lancia altrove", u"Aquí no hay peces - lanza en otro sitio", u"ここに魚はいません　別の場所に投げよう"});
+        case kMsgTooEarly: return OpucLang::Pick({u"Too early - that was a nibble", u"Trop tôt - ce n\u2019était qu\u2019une touche", u"Zu früh - das war nur ein Anknabbern", u"Troppo presto - era solo un assaggio", u"Demasiado pronto - solo era un mordisqueo", u"早すぎ！　今のはつつきです"});
+        case kMsgNothing: return OpucLang::Pick({u"Nothing on the hook yet", u"Rien à l\u2019hameçon pour l\u2019instant", u"Noch nichts am Haken", u"Ancora niente all\u2019amo", u"Todavía no hay nada en el anzuelo", u"まだ何もかかっていません"});
         default: return u"";
     }
 }
@@ -713,7 +722,7 @@ void TestMessages(const CpuContext& c, const char* which) {
 namespace OpucFishing {
 namespace {
 
-constexpr uint32_t kGetWorldTranslationPtr = 0x804DC600;  // CharaObj::GetWorldTranslationPtr(obj) -> f32[3]
+const uint32_t kGetWorldTranslationPtr = MKW_GADDR(804DC600);  // CharaObj::GetWorldTranslationPtr(obj) -> f32[3]
 
 // The 3D lure - player distance (UpdateRodControl's line check: PSVEC__Distance(lure, player)); -1 without a lure.
 float LureDistance(const CpuContext& c, uint32_t work) {
@@ -767,7 +776,7 @@ void FlightTrace(const CpuContext& c, uint32_t work) {
 // line in rod_prm.bin (ItemDataManage: rows *(0x805F6654), 0x14 each, count *(0x805F6650)) while the switch is on; the
 // rod's own length is kept and written back when it goes off. BeginOrEnd sets the rod's length again at each begin,
 // so its wrapper forgets the kept value.
-constexpr uint32_t kRodPrmCount = 0x805F6650, kRodPrmRows = 0x805F6654;
+const uint32_t kRodPrmCount = MKW_GADDR(805F6650), kRodPrmRows = MKW_GADDR(805F6654);
 std::map<uint32_t, float> g_ownLine;  // CharaFishing -> the rod's own line length while Max Line holds +0x50
 
 float LongestLine() {
@@ -872,7 +881,7 @@ extern "C" void OpucFishing_DataUpdateReady(CpuContext* ctx) {
         if (OpucFishing::hud.built && (Memory::Read8(data + 0x54) & 0x80)) OpucFishing::HudRelease(c);
     } catch (...) {
     }
-    GuestFunctions::NextTranslation(0x801AA93C)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(801AA93C))(ctx);
 }
 REGISTER_NATIVE_WRAPPER_AS(0x801AA93C, OpucFishing_DataUpdateReady, "OpucFishing_DataUpdateReady");
 
@@ -883,7 +892,10 @@ extern "C" void OpucFishing_BeginOrEnd(CpuContext* ctx) {
         if (ctx->gpr[5] == 0) OpucFishing::HudRelease(c);
     } catch (...) {
     }
-    GuestFunctions::NextTranslation(0x800363E8)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(800363E8))(ctx);
     OpucFishing::g_ownLine.erase(c.gpr[3]);  // the rod's own line length is set again (Max Line takes it next update)
 }
 REGISTER_NATIVE_WRAPPER_AS(0x800363E8, OpucFishing_BeginOrEnd, "OpucFishing_BeginOrEnd");
+
+#undef OPUC_NATIVE_GATE
+#define OPUC_NATIVE_GATE true

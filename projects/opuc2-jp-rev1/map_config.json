@@ -1,0 +1,15 @@
+{
+  "title": "OPUC2 NTSC-J revision 1 (RIUJAF rev 1)",
+  "sdkRange": ["8026fd2c", "8030635c"],
+  "fixed": {
+    "8000403c": "__start",
+    "800041a8": "__init_registers",
+    "80004238": "__init_data",
+    "80004338": "memcpy",
+    "80004388": "__fill_mem"
+  },
+  "notes": {
+    "sdkRange": "RIUJAF revision 1 main.dol: 8026fd2c PPCMfmsr, the counterpart of revision 0 8026f9a8 (RIUPAF 802781c0); the span ends at 8030635c, the exact masked-byte counterpart of revision 0 80305fdc (RIUPAF 80313834), the first C++ function after KPAD (tools/release-port.mjs --canonical opuc2-jp --release opuc2-jp-rev1). Text moves +0x384 from 8000b7c4 and +0x380 after TRKValidMemory32 (802b3fe4, one instruction shorter than revision 0 802b3c60).",
+    "fixed": "__start (DOL entry 8000403c, header 0xE0), __init_registers, __init_data, memcpy and __fill_mem are at the same addresses as in RIUPAF and RIUJAF revision 0 with identical masked bytes (tools/release-port.mjs exact pairs)."
+  }
+}

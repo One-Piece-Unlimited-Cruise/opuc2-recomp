@@ -1,0 +1,7 @@
+# OPUC2-native registrations at non-function-start addresses for RIUJAF: projects/opuc2/native_entries.tsv ported through address_map.tsv by tools/release-port.mjs.
+80003fa0	slot	PAL 80003FA0 (Dev list vtable DoDecision (runtime/src/hle/opuc/dev_menu.cpp kDevPageDecision); RIUPAF text0 starts at 80004000, nothin)
+80003fb0	slot	PAL 80003FB0 (Dev list vtable OnReactivate (dev_menu.cpp kDevPageOnReactivate))
+80003fc0	slot	PAL 80003FC0 (Dev list vtable +0x50 RefreshRows (dev_menu.cpp kDevPageRefreshRows))
+80003fd0	slot	PAL 80003FD0 (Dev list vtable ShowDetail (dev_menu.cpp kDevPageShowDetail))
+80003fe0	slot	PAL 80003FE0 (Dev number window onChosen(count, list) (dev_menu.cpp kCountChosenCallback))
+80003ff0	slot	PAL 80003FF0 (Dev list row scroll, widget +0x108 (dev_menu.cpp kRowScrollCallback))

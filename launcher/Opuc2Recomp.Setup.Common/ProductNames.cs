@@ -22,8 +22,30 @@ public static class ProductNames
 
     public const string SetupBaseName = "opuc2-recomp-setup";
 
-    /// <summary>The only supported disc: One Piece Unlimited Cruise Episode 2, PAL.</summary>
-    public const string GameId = "RIUPAF";
+    /// <summary>
+    /// The supported discs of One Piece Unlimited Cruise Episode 2, one per projects/*/recomp.yml (Test-PinnedFacts.ps1):
+    /// PAL (the canonical release the runtime names its guest addresses by) and NTSC-J.
+    /// </summary>
+    public static readonly IReadOnlyList<string> SupportedGameIds = ["RIUPAF", "RIUJAF"];
+
+    /// <summary>The supported discs for messages. NTSC-J has two disc revisions (0 and 1), one project each.</summary>
+    public const string SupportedReleasesText = "PAL RIUPAF or NTSC-J RIUJAF, revision 0 or 1";
+
+    /// <summary>
+    /// A release as messages name it: the region and game id, plus the disc revision when it is not 0
+    /// ("NTSC-J (RIUJAF revision 1)"). <paramref name="region"/> is the region name of the game id.
+    /// </summary>
+    public static string DescribeRelease(string region, string gameId, int discRevision) =>
+        discRevision == 0 ? $"{region} ({gameId})" : $"{region} ({gameId} revision {discRevision})";
+
+    /// <summary>The disc of an installation whose state predates the recorded game id (only PAL existed then).</summary>
+    public const string LegacyGameId = "RIUPAF";
+
+    public static bool IsSupportedGameId(string gameId) => SupportedGameIds.Contains(gameId, StringComparer.Ordinal);
+
+    /// <summary>The NTSC-J release (game id region letter J): Japanese text only.</summary>
+    public static bool IsJapaneseRelease(string? gameId) => gameId is { Length: >= 4 } && gameId[3] == 'J';
+
     public const string GameTitle = "One Piece Unlimited Cruise Episode 2";
 
     public static string GameExecutableFileName =>

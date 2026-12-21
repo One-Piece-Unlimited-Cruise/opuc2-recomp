@@ -70,7 +70,9 @@ namespace {
 constexpr uint32_t kLeft = 0x0001, kRight = 0x0002, kDown = 0x0004, kUp = 0x0008, kPlus = 0x0010;
 constexpr uint32_t k2 = 0x0100, k1 = 0x0200, kB = 0x0400, kA = 0x0800, kMinus = 0x1000, kZ = 0x2000, kC = 0x4000,
                    kHome = 0x8000;
-constexpr uint32_t kKpadStatusSize = 0xB0;
+// sizeof(KPADStatus) of the release's KPAD: 0xB0 in RIUPAF (Feb 2009 SDK), 0x84 in RIUJAF (Aug 2007 KPAD; ALPadWii::Read
+// 803e6214 reads 16 records of 0x84). Every field written below lies in the first 0x78 bytes, at the same offsets in both.
+uint32_t KpadStatusSize() { return ::GuestRegion::CurrentFacts().kpadStatusSize; }
 constexpr double kPi = 3.14159265358979323846;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -237,9 +239,9 @@ bool GameUi(uint32_t projState) {
     if (projState != 2 && projState != 3) return true;
     auto ok = [](uint32_t p) { return (p >= 0x80000000u && p < 0x81800000u) || (p >= 0x90000000u && p < 0x94000000u); };
     try {
-        const uint32_t cm = Memory::Read32(0x8069766Cu);
+        const uint32_t cm = Memory::Read32(MKW_GADDR(8069766C));
         if (ok(cm) && Memory::Read32(cm + 0x30Cu) != 0) return true;
-        const uint32_t adv = Memory::Read32(0x80697600u);
+        const uint32_t adv = Memory::Read32(MKW_GADDR(80697600));
         if (!ok(adv)) return true;   // AdvMain not built yet: NOW LOADING
         uint32_t rec = Memory::Read32(adv + 0x20u);
         for (int n = 0; ok(rec) && n < 64; ++n, rec = Memory::Read32(rec))
@@ -468,7 +470,7 @@ void OpenGamepad() {
 uint32_t CurrentProjState() {
     auto ok = [](uint32_t p) { return p >= 0x80000000u && p < 0x81800000u; };
     try {
-        const uint32_t proj = Memory::Read32(0x80697790u);
+        const uint32_t proj = Memory::Read32(MKW_GADDR(80697790));
         if (!ok(proj)) return 0xFFFFFFFFu;
         const uint32_t task = Memory::Read32(proj);
         return ok(task) ? Memory::Read32(task + 0x64u) : 0xFFFFFFFFu;
@@ -580,7 +582,7 @@ void WriteF32(uint32_t at, float v) {
 // Checked by script (OPUC_TRACE_INPUT): each stroke publishes its gesture and the CanEnter takes it, pickaxe and net.
 // ^[inferred: drag right -> x > 0 -> record 3; which of records 2 / 3 sweeps left-to-right is not verified]
 constexpr int kToolStrokePx = 40, kToolClickFrames = 20, kToolCooldown = 10;
-constexpr uint32_t kRecordsPickaxe = 0x8050F2F0, kRecordsNet = 0x8050F160;
+const uint32_t kRecordsPickaxe = MKW_GADDR(8050F2F0), kRecordsNet = MKW_GADDR(8050F160);
 
 struct Tool {
     OpucFishing::MotionSource motion;
@@ -689,7 +691,7 @@ bool ToolFrame(const Sample& s, int n) {
 // swing the tool (ToolFrame) and the camera hold still (the ground zoom keeps the distance it set). As in the Play tab, a mouse movement holds the
 // automatic swing (flag 0x2000) and the slope pitch push (UpdateRotation gets a zero velocity) for 1.5 s.
 // ---------------------------------------------------------------------------------------------------------------
-constexpr uint32_t kBattleCameraPtr = 0x80697950;
+const uint32_t kBattleCameraPtr = MKW_GADDR(80697950);
 constexpr int kMouseHoldFrames = 90;
 constexpr double kBamPerRad = 65536.0 / (2 * kPi);
 
@@ -887,7 +889,7 @@ extern "C" void OpucMouseCam_SoloUpdateRotation(CpuContext* ctx) {
             Memory::Write32(vel + 8, 0);
         }
     } catch (...) { held = false; }
-    GuestFunctions::NextTranslation(0x804CAE14)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(804CAE14))(ctx);
     OpucDev::TestFieldFrame(*ctx);
     if (held) {
         // Update reads |vel| after the call (the rail branch): give it the real velocity back.
@@ -912,7 +914,7 @@ REGISTER_NATIVE_WRAPPER_AS(0x804CAE14, OpucMouseCam_SoloUpdateRotation, "OpucMou
 
 extern "C" void OpucMouseCam_SubjectUpdate(CpuContext* ctx) {
     try { ApplyMouseCamera(ctx->gpr[3] + 0x64, "subject", false); } catch (...) {}
-    GuestFunctions::NextTranslation(0x804CC718)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(804CC718))(ctx);
 }
 REGISTER_NATIVE_WRAPPER_AS(0x804CC718, OpucMouseCam_SubjectUpdate, "OpucMouseCam_SubjectUpdate");
 
@@ -941,7 +943,7 @@ uint32_t MoveNodeWork(uint32_t node) {
 extern "C" void OpucTool_DigupCanEnter(CpuContext* ctx) {
     const uint32_t work = MoveNodeWork(ctx->gpr[3]);
     try { ToolSeen(work); } catch (...) {}
-    GuestFunctions::NextTranslation(0x800326C4)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(800326C4))(ctx);
     try { ToolTraceEnter("pickaxe CanEnter", work, ctx->gpr[3]); } catch (...) {}
 }
 REGISTER_NATIVE_WRAPPER_AS(0x800326C4, OpucTool_DigupCanEnter, "OpucTool_DigupCanEnter");
@@ -949,14 +951,14 @@ REGISTER_NATIVE_WRAPPER_AS(0x800326C4, OpucTool_DigupCanEnter, "OpucTool_DigupCa
 extern "C" void OpucTool_CaptureCanEnter(CpuContext* ctx) {
     const uint32_t work = MoveNodeWork(ctx->gpr[3]);
     try { ToolSeen(work); } catch (...) {}
-    GuestFunctions::NextTranslation(0x8002FD88)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(8002FD88))(ctx);
     try { ToolTraceEnter("net CanEnter", work, ctx->gpr[3]); } catch (...) {}
 }
 REGISTER_NATIVE_WRAPPER_AS(0x8002FD88, OpucTool_CaptureCanEnter, "OpucTool_CaptureCanEnter");
 
 extern "C" void OpucTool_DigupUpdate(CpuContext* ctx) {
     try { ToolSeen(ctx->gpr[3]); } catch (...) {}
-    GuestFunctions::NextTranslation(0x800310F0)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(800310F0))(ctx);
 }
 REGISTER_NATIVE_WRAPPER_AS(0x800310F0, OpucTool_DigupUpdate, "OpucTool_DigupUpdate");
 
@@ -971,7 +973,7 @@ extern "C" void OpucTool_WiiMotionUpdate(CpuContext* ctx) {
         rec = ToolPtr(work) ? Memory::Read32(work + 0x68) : 0;
         if (rec == kRecordsPickaxe || rec == kRecordsNet) { ToolSeen(work); }
     } catch (...) {}
-    GuestFunctions::NextTranslation(0x800269A0)(ctx);
+    GuestFunctions::NextTranslation(MKW_GADDR(800269A0))(ctx);
     try {
         if (g.trace && (rec == kRecordsPickaxe || rec == kRecordsNet)) {
             const uint32_t gesture = Memory::Read8(wm + 0x1320);
@@ -1053,8 +1055,8 @@ extern "C" int32_t KPADRead_OPUC(uint32_t chan, uint32_t buf, uint32_t length) {
         prevAcc = v;
     }
     for (int i = 0; i < n; ++i) {
-        const uint32_t e = buf + static_cast<uint32_t>(i) * kKpadStatusSize;
-        for (uint32_t o = 0; o < kKpadStatusSize; o += 4) Memory::Write32(e + o, 0);
+        const uint32_t e = buf + static_cast<uint32_t>(i) * KpadStatusSize();
+        for (uint32_t o = 0; o < KpadStatusSize(); o += 4) Memory::Write32(e + o, 0);
         Memory::Write32(e + 0x00, hold);
         Memory::Write32(e + 0x04, i == 0 ? hold & ~g.lastHold : 0);   // trig (the newest sample)
         Memory::Write32(e + 0x08, i == 0 ? g.lastHold & ~hold : 0);   // release
@@ -1079,8 +1081,8 @@ extern "C" int32_t KPADRead_OPUC(uint32_t chan, uint32_t buf, uint32_t length) {
         if (hold != g.lastHold || s.ui != g.lastUi)
             RT_LOG(RT_TAG_HLE) << "[opuc] input hold=0x" << std::hex << hold << std::dec << " ui=" << s.ui
                                << " stick=(" << s.sx << "," << s.sy << ")" << (fishing ? " fishing" : "")
-                               << " cm=0x" << std::hex << Memory::Read32(0x8069766Cu) << " camp=0x"
-                               << (Memory::Read32(0x8069766Cu) ? Memory::Read32(Memory::Read32(0x8069766Cu) + 0x30Cu) : 0)
+                               << " cm=0x" << std::hex << Memory::Read32(MKW_GADDR(8069766C)) << " camp=0x"
+                               << (Memory::Read32(MKW_GADDR(8069766C)) ? Memory::Read32(Memory::Read32(MKW_GADDR(8069766C)) + 0x30Cu) : 0)
                                << std::dec << std::endl;
         if (raValue >= 3.0f && g.lastAccValue < 3.0f)
             RT_LOG(RT_TAG_HLE) << "[opuc] input shake pulse acc_value=" << raValue << std::endl;

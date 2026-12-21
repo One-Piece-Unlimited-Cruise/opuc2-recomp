@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const recomp = path.resolve(here, '..', '..');
 // The Play tab (programs/apps) exists only in the Unlimited Cruise 1 workspace: PCART_APPS points at it, as for
-// tools/pcart_gen, e.g. PCART_APPS=E:/reverse_engineering/one_piece/one_piece_unlimited_cruise_1/programs/apps.
+// tools/pcart_gen, e.g. PCART_APPS=E:/reverse_engineering/games/one_piece_unlimited_cruise_1/programs/apps.
 const apps = process.env.PCART_APPS ? path.resolve(process.env.PCART_APPS) : path.resolve(recomp, '..', 'apps');
 const keyglyph = path.resolve(apps, 'play', 'web', 'play', 'ui', 'keyglyph.js');
 const out = path.join(recomp, 'runtime', 'src', 'hle', 'opuc', 'fishing_glyphs.inc');
@@ -31,7 +31,7 @@ function writeInc({ rows, captions }) {
         '// PlayGuide pictures, drawn by programs/apps/play/web/play/ui/keyglyph.js (TEAL palette, 22-px key caps).',
         '// Straight (not premultiplied) RGBA, cropped; x / y are the crop origin in a 156-wide row whose top is the row',
         '// top of play/ui/pcguide.js build() (the glyphs sit at row top + 4). Captions: per language (OpucLang::Lang) and',
-        '// key, the text set in Cambria Bold 16 px with a black outline, cropped; y is the crop top relative to the first',
+        '// key, the text set in Cambria Bold 16 px (ja: Yu Gothic Bold 14 px) with a black outline, cropped; y is the crop top relative to the first',
         '// line\'s baseline, lines the line count (15 px apart). No game pixels. Do not edit by hand.',
         '',
     ];

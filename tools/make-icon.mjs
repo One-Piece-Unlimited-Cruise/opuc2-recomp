@@ -112,7 +112,9 @@ function ico(images) {   // images: [{size, png}]
     return Buffer.concat([head, ...images.map(im => im.png)]);
 }
 
-const tplPath = path.join(dvd, 'files/memcard/banner_ep2.en.tpl');
+// PAL keeps one banner per language (banner_ep2.<lang>.tpl), NTSC-J one banner.tpl in the same layout.
+const tplPath = ['files/memcard/banner_ep2.en.tpl', 'files/memcard/banner.tpl'].map(p => path.join(dvd, p))
+    .find(p => fs.existsSync(p)) ?? path.join(dvd, 'files/memcard/banner_ep2.en.tpl');
 if (!fs.existsSync(tplPath)) {
     console.error(`[make-icon] ${tplPath} not found; pass --dvd <extracted DATA root>`);
     process.exit(2);
