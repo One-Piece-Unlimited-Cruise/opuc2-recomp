@@ -8,7 +8,10 @@
 
 #include <dolphin/gx/GXManage.h>
 
+#include <cstdlib>
+
 extern "C" void GX__FinishInterruptHandler_8016ed94();
+extern "C" void OS_HLE_YieldToReadyPeers(CpuContext* ctx);
 
 namespace {
 // GXSetDrawDoneCallback (802A107C) stores the callback here (r13-0x51dc); GX worker batch 2026-11-22.
@@ -31,5 +34,9 @@ extern "C" void GXSetDrawDone_OPUC(CpuContext* ctx) {
     if (callback != 0) {
         InvokeIndirectCpu(callback, ctx);
     }
+    // Once-per-frame preemption point (OS_HLE_YieldToReadyPeers): gives ready threads of the same priority the turn the
+    // console's sound-thread interrupts would. OPUC_HLE_FRAME_YIELD=0 turns it off.
+    static const bool frameYield = [] { const char* e = std::getenv("OPUC_HLE_FRAME_YIELD"); return !(e && e[0] == '0'); }();
+    if (frameYield) OS_HLE_YieldToReadyPeers(ctx);
 }
 PPC_NATIVE_OVERRIDE_VOID(802A0DF8, GXSetDrawDone_OPUC, (CpuContext* ctx), (ctx));

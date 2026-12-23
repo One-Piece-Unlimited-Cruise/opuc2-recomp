@@ -52,3 +52,12 @@ extern "C" void OpucSe_SpawnVoice(CpuContext* ctx) {
                 remote ? " +remote" : "", lr, ctx->gpr[3]);
 }
 REGISTER_NATIVE_WRAPPER_AS(0x801AFD80, OpucSe_SpawnVoice, "OpucSe_SpawnVoice");
+
+// AIStopDMA (802968f0): clears bit 15 of the AI DMA control register 0xCC005036 (lhz / rlwinm / sth). Called when AX shuts
+// down (AXQuit); translated, the read of 0xCC005036 is a blocked MMIO access. The HLE stops the AI DMA in audio.cpp.
+extern "C" void Audio_HLE_StopDma();
+extern "C" void OpucAi_StopDma(CpuContext* ctx) {
+    (void)ctx;
+    Audio_HLE_StopDma();
+}
+REGISTER_NATIVE_REPLACEMENT_AS(0x802968F0, OpucAi_StopDma, "OpucAi_StopDma");

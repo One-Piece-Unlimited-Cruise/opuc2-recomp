@@ -284,6 +284,14 @@ extern "C" void AIStartDMA_80124048()
 
 PPC_NATIVE_OVERRIDE_VOID(802968DC /*mkw:80124048*/, AIStartDMA_80124048, (), ());
 
+// AIStopDMA counterpart (MKWii never stops AI DMA, so upstream has no binding; OPUC's registration is in
+// hle/opuc/sound_opuc.cpp): stop delivering DMA blocks and their callbacks.
+extern "C" void Audio_HLE_StopDma()
+{
+    std::lock_guard<std::mutex> lock(g_ai.mutex);
+    g_ai.enabled = false;
+}
+
 extern "C" uint32_t AIGetDMABytesLeft_8012405c()
 {
     std::lock_guard<std::mutex> lock(g_ai.mutex);

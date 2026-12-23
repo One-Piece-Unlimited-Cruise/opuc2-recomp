@@ -94,12 +94,11 @@ std::string CurrentNandDataDir() {
 // 802c9524) lives in guest memory and is changed by OPUC's translated NANDChangeDirAsync (SoundSe::NandWriteTmpFile
 // switches to /tmp, SaveNandWorker::EnsureDataDir back to the home dir). Native NAND calls must resolve relative
 // paths against it too, or the save lands in /tmp.
-const uint32_t kOpucNandCurrentDirAddr = MKW_GADDR(805C4A60);
 std::string CurrentNandWorkingDir() {
     std::string dir;
     try {
         for (uint32_t i = 0; i < 64; ++i) {
-            const uint8_t c = Memory::Read8(kOpucNandCurrentDirAddr + i);
+            const uint8_t c = Memory::Read8(OpucNandCurrentDirAddress() + i);
             if (c == 0) break;
             dir.push_back(static_cast<char>(c));
         }

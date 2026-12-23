@@ -456,7 +456,7 @@ struct Planner {
     uint32_t conds = 0;  // UtilAiStage +0x560 cond records (0x2C each)
     int condCount = 0;   // +0x564
     float hpPct = -1;    // the owner's HP %
-    int profile = -1;    // UtilAiStage +0x17C scale profile (the bit a cond row's profile mask tests)
+    int profile = -1;    // the bit a cond row's profile mask tests, from the scale profile at UtilAi +0x17C
 };
 
 std::map<uint32_t, Planner> g_planners;
@@ -541,6 +541,9 @@ CondRow ReadCondRow(uint32_t at) {
             Memory::Read32(at + 0x18), Memory::Read32(at + 0x1C), S32(at + 0x10)};
 }
 
+// The profile bit of a scale profile id (80012128: 0-2 as they are, 3-5 share bit 12, the rest two lower).
+int ProfileBit(int scl) { return scl < 0 || scl < 3 ? scl : scl < 6 ? 12 : scl - 2; }
+
 // Kind 1 (HP %) evaluated with the owner's HP now: 1 true, 0 false, -1 not evaluable here.
 int EvalNow(const CondRow& r, float hpPct) {
     if (r.op == 6) return 1;
@@ -599,10 +602,10 @@ void PlannerTickHook(CpuContext* ctx) {
         p.conds = Deref(p.stagePtr + 0x560);
         p.condCount = GuestPtr(p.conds) ? std::clamp(S32(p.stagePtr + 0x564), 0, 32) : 0;
         p.stage = S32(p.stagePtr + 0xC);
-        p.profile = S32(p.stagePtr + 0x17C);
+        p.profile = ProfileBit(S32(util + 0x17C));
         p.block = Deref(p.stagePtr + 0x10);
-        p.recover = S32(p.stagePtr + 0x98);
-        p.latched = S32(p.stagePtr + 0xA0);
+        p.recover = S32(util + 0x98);
+        p.latched = S32(util + 0xA0);
     }
     p.hpPct = HpPercent(p.owner);
     // OPUC_AI_TEST_BOSS_HP=<percent>: the boss's HP is set to that share once (PlayStatus::SetCurrent 804e6bf4, so the

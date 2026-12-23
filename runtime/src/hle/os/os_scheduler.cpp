@@ -454,6 +454,40 @@ extern "C" void OSWakeupThread_HLE_801aaaa4(CpuContext* ctx)
     WakeupThreadQueue(ctx, true);
 }
 
+// OSYieldThread semantics for the running guest thread: if a READY thread of equal or higher priority waits in the
+// run queue (RunQueueBits), put the running thread at the tail of its priority queue and switch (SelectThread(TRUE)).
+// On hardware an equal-priority thread gets the CPU whenever an interrupt-woken higher-priority thread (the sound
+// thread, every 3 ms) preempts the running one: SelectThread re-queues the preempted thread at the tail. The
+// recompilation wakes those threads from host-side service points, so a busy guest thread that never blocks would
+// starve its peers; callers give the guest a once-per-frame preemption point instead.
+extern "C" void OS_HLE_YieldToReadyPeers(CpuContext* ctx)
+{
+    CpuContext* cpu = ctx ? ctx : &GetPersistentCpuContext();
+    if (VI_HLE_IsAdvancingRetrace()) {
+        return;
+    }
+    const int32_t irqState = OS__DisableInterrupts_801a65ac();
+    try {
+        const uint32_t running = ::Memory::Read32(kOSRunningContextAddr);
+        if (running != 0 && running == ::Memory::Read32(kOSCurrentContextAddr) &&
+            ::Memory::Read32(kSchedulerIdleFlagAddr) == 0 && ::Memory::Read16(running + kThreadStateOffset) == 2) {
+            int32_t prio = static_cast<int32_t>(::Memory::Read32(running + 0x2D0u));
+            if (prio < 0) prio = 0;
+            if (prio > 31) prio = 31;
+            const uint32_t peersOrBetter = 0xFFFFFFFFu << (31 - prio);  // bits of priorities 0..prio
+            if ((::Memory::Read32(kSchedulerPendingFlagAddr) & peersOrBetter) != 0) {
+                const uint32_t savedR3 = cpu->gpr[3];
+                cpu->gpr[3] = 1;  // yield: skip the priority test, re-queue the running thread at the tail
+                SelectThread_801a9c08(cpu);
+                cpu->gpr[3] = savedR3;
+            }
+        }
+    } catch (const ::Memory::AccessViolation& e) {
+        LogMemoryError(RT_TAG_OS, "OS_HLE_YieldToReadyPeers", e);
+    }
+    OS__RestoreInterrupts_801a65d4(irqState);
+}
+
 void OS_HLE_WakeupThreadNoReschedule(CpuContext* ctx, uint32_t waitQueue)
 {
     CpuContext* cpu = ctx ? ctx : &GetPersistentCpuContext();
