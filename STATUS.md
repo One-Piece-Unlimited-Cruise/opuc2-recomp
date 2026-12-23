@@ -3,6 +3,22 @@
 The hand-off between sessions. Read this first; update it last. One iteration of the loop is described in
 [LOOP.md](LOOP.md). Measured numbers live in the metrics block below (rewritten by `node programs/Recomp/tools/status.mjs`).
 
+**Fixes and tools shared between the recompilations (2026-12-23).** Async DVD reads complete on a later drain (`DVD_HLE_DrainCompletions`: every VI retrace, `DVDGetDriveStatus`,
+  `DVDGetCommandBlockStatus`; `DVDCancel` / `DVDCancelAsync` answer a queued read with -3), so the read's block stays BUSY after the call
+  as on the console (`hle/opuc/dvd_opuc.cpp`). aurora joins vertically adjacent texture copies of one frame (stitched EFB copies) and keeps undrawn edge pixels out of copies at
+  fractional scales (`map_copy_src_rect`).
+  The fatal-error dialog names the run's log folder.
+  Also: a presenting thread that went a whole paced frame without sleeping sleeps once (`VI_HLE_NoteThreadSleep`, the
+  fix for the black-screen hang of Episode 1's ROUJAF; whether it ends the intermittent RIUJAF stall below is open), `AIStopDMA`
+  stops the AI DMA callbacks, a once-per-frame yield in the `GXSetDrawDone` HLE (`OPUC_HLE_FRAME_YIELD=0` turns it off),
+  the NAND current-directory address is a function, the AI view reads the boss planner's profile, recover delay and latched
+  slot from UtilAi (not UtilAiStage), and YamlDotNet is 18.1.2.
+- `tools/build-function-map.mjs` is now one file for all Wii recompilations: finds `stwu` prologues (the old signed compare
+  never matched), recognises switch tables by their dispatch code, tells vtables from switch tables, adds runs of `li; b`
+  thunks and reads CRLF inputs. RIUPAF went from 18,829 to 18,026 starts: 804 case labels are no longer functions.
+- New: `tools/find-functions.mjs`, `tools/dol-match.mjs`, `run.ps1 -FreshSave` / `-ShotOnRequest` with `SHOT=<name>` in
+  `OPUC_INPUT_SCRIPT`, `OPUC_AUDIO_DUMP=<path>`, `OPUC_TRACE_TEX=1` lines for texture copies.
+
 **Baseline (2026-12-01, version 0.9.0).** The recompilation targets One Piece Unlimited Cruise Episode 2 (PAL `RIUPAF`,
 project `projects/opuc2/`); README.md says where the code base came from. Product names, ids, the launcher
 (`Opuc2Recomp.Setup.*`), the CMake target (`opuc2_recomp` → `opuc2-recomp.exe`) and the version

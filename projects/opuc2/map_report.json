@@ -3,7 +3,8 @@
     "802781c0",
     "80313834"
   ],
-  "starts": 18829,
+  "starts": 18026,
+  "thunkRunSeeds": 0,
   "named": 1483,
   "bySrc": {
     "pattern": 72,
@@ -13,8 +14,10 @@
   },
   "sdkNamed": 1111,
   "sdkAmbiguousNames": 50,
-  "dataPointerSeeds": 3450,
-  "codeConstantSeeds": 468,
+  "dataPointerSeeds": 2646,
+  "codeConstantSeeds": 469,
+  "switchTableWords": 5229,
+  "excluded": [],
   "families": {
     "_save_fpr_": "802a5d90",
     "_rest_fpr_": "802a5ddc",

@@ -28,6 +28,7 @@
 //   gamepad   first SDL gamepad: South=A East=B West=1 North=2 Start=+ Back=- Guide=HOME, D-pad, left stick,
 //             left trigger=Z left shoulder=C, right shoulder=shake
 //   script    OPUC_INPUT_SCRIPT="<sec>:<buttons>[:<dur>],..." with buttons joined by '+', e.g. "8:A:0.2,12:A+B"
+//             (SHOT=<name> asks tools/run.ps1 -ShotOnRequest for build/logs/run_<name>.png)
 //             (seconds since the first KPADRead; default duration 0.15 s). Stick: SX=-1..1 / SY=-1..1 tokens.
 //             "S<hex state>@<sec>:<buttons>[:<dur>]" counts from the first read that sees ProjProcess in that
 //             state, e.g. "S1@8.3:A" presses A 8.3 s after the title state (1) starts. It fires only while the
@@ -377,6 +378,8 @@ struct ScriptEvent {
     bool stick = false, shake = false, wheel = false;
     float mdx = 0, mdy = 0;  // MDX= / MDY=: mouse movement in pixels per frame while the event is active
     std::vector<int> keys;   // scheme input codes (KEY_* / MOUSE_*)
+    std::string shot;        // SHOT=<name>: ask tools/run.ps1 for a screenshot (a request file in OPUC_SHOT_DIR)
+    bool shotFired = false;
 };
 
 struct State {
@@ -399,6 +402,7 @@ uint32_t ParseButton(const std::string& t, ScriptEvent& e) {
     if (t == "Z") return kZ; if (t == "C") return kC;
     if (t == "SHAKE") { e.shake = true; return 0; }
     if (t == "WHEEL") { e.wheel = true; return 0; }
+    if (t.rfind("SHOT=", 0) == 0) { e.shot = t.substr(5); return 0; }
     if (t == "MOUSE_LEFT") { e.keys.push_back(kMouseLeft); return 0; }
     if (t == "MOUSE_MIDDLE") { e.keys.push_back(kMouseMiddle); return 0; }
     if (t == "MOUSE_RIGHT") { e.keys.push_back(kMouseRight); return 0; }
@@ -501,7 +505,7 @@ Sample Poll() {
     std::array<bool, kCodeCount> scriptKeys{};
     int scriptWheel = 0;
     for (size_t i = 0; i < g.script.size(); ++i) {
-        const ScriptEvent& e = g.script[i];
+        ScriptEvent& e = g.script[i];
         double base = 0;
         if (e.gate >= 0) {
             const auto it = g.stateEntered.find(static_cast<uint32_t>(e.gate));
@@ -520,6 +524,13 @@ Sample Poll() {
             }
             for (int c : e.keys) scriptKeys[c] = true;
             if (e.wheel && !g.wheelFired[i]) { scriptWheel++; g.wheelFired[i] = true; }
+            if (!e.shot.empty() && !e.shotFired) {
+                e.shotFired = true;
+                if (const char* dir = std::getenv("OPUC_SHOT_DIR")) {
+                    const std::string path = std::string(dir) + "/" + e.shot;
+                    if (FILE* f = std::fopen(path.c_str(), "wb")) std::fclose(f);
+                }
+            }
         }
     }
 
