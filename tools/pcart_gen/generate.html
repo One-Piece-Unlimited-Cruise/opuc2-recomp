@@ -5,17 +5,27 @@
 <pre id="log">working…</pre>
 <div id="out"></div>
 <script type="module">
-// Runs the Play tab's PcArt (play/ui/pcart.js) on the game pictures with the recompilation's fixed keys (the Play
-// tab's default bindings) and splits each result: the drawImage / clearRect calls whose source is the game picture are
-// recorded as geometry and skipped, everything else (the keyglyph.js glyphs) lands on a transparent layer. The page
-// also replays the recording next to the Play tab's own output, so the split can be checked by eye.
+// Runs the Play tab's PcArt (play/ui/pcart.js) on the game pictures and splits each result: the drawImage / clearRect calls
+// whose source is the game picture are recorded as geometry and skipped, the places of the buttons are recorded by
+// slots.js (served in the place of keyglyph.js), everything else (arrows, plus signs) lands on a transparent layer. The
+// page also replays the recording with the places marked, so it can be checked by eye.
 import { AquaPack } from '/play/ui/aqua.js';
 import { PcArt, keyedBackdrop } from '/play/ui/pcart.js';
-import { ACTIONS, keyLabel } from '/shared/web/input/controller.js';
+import { slots } from '/play/ui/keyglyph.js';
 
-const bindings = Object.fromEntries(ACTIONS.map(a => [a.id, a.keys.slice()]));
-const pad = { bindings, label: id => keyLabel((bindings[id] || []).filter(Boolean)[0]) };
-const play = { debugFlags: {}, ctx: { pad } };
+const play = { debugFlags: {}, ctx: {} };
+// A key of a recipe keeps its name: the runtime looks up what is bound to it (runtime/src/op_controls.cpp Prompt). In the
+// window's prompt, a menu, "interact" is the menus' A.
+class SlotArt extends PcArt {
+  swap(pack, id, img) { this.menu = id === 0xa00000 || id === 0xa00001 || id === 0xa10040; return super.swap(pack, id, img); }
+  bind(k) { return k === '+' ? { plus: true } : { code: null, label: this.menu && k === 'interact' ? 'A' : k }; }
+}
+// A button inside other art has only its own room, one in a strip or on its own may be wider.
+const ratioOf = kind => (kind === 'circle' || kind === 'tuika' ? 1.12 : 1.45);
+for (const kind of ['icon', 'circle', 'strip', 'tuika', 'band']) {
+  const draw = PcArt.prototype[kind];
+  PcArt.prototype[kind] = function (...a) { slots.ratio = ratioOf(kind); slots.cover = kind === 'circle'; return draw.apply(this, a); };
+}
 
 // The pictures pcart.js SPECS lists (file → ids). 'En/' files exist once per language (Menu/{En,Fr,De,It,Es}/); the
 // others are language-free.
@@ -120,12 +130,10 @@ for (const [entry, ids] of Object.entries(PICS)) {
     survey.push({ lang, file, id: id.toString(16), role: e40 ? 0x40 : e42 ? 0x42 : 0, w: raw?.w, h: raw?.h, frames: raw?.frames, head });
     if (!raw) continue;
     raw.canvas.__game = true;
-    // The Play tab's own output (no split), then the split run on a fresh PcArt.
-    const full = new PcArt(play).swap(pack, specId, raw);
-    splitting = true; rec.clear(); under.clear();
-    const split = new PcArt(play).swap(pack, specId, raw);
+    splitting = true; rec.clear(); under.clear(); slots.list = [];
+    const split = new SlotArt(play).swap(pack, specId, raw), places = slots.list;
     splitting = false;
-    if (!full || !split) { show(`${file} ${id.toString(16)}: no PC version`); continue; }
+    if (!split) { show(`${file} ${id.toString(16)}: no PC version`); continue; }
     const ops = rec.get(split.canvas) ?? [];
     // The under layer as a canvas (empty when nothing was drawn before the first game-picture call).
     const und = document.createElement('canvas'); und.width = split.canvas.width; und.height = split.canvas.height;
@@ -140,19 +148,19 @@ for (const [entry, ids] of Object.entries(PICS)) {
       g.restore();
     }
     origDraw.call(g, split.canvas, 0, 0);
-    const a = pixelsOf(full.canvas).data, b = pixelsOf(re).data; let diff = 0; for (let i = 0; i < a.length; i++) diff = Math.max(diff, Math.abs(a[i] - b[i]));
-    show(`${file} ${id.toString(16)} ops ${ops.length} maxdiff ${diff}`, raw.canvas, full.canvas, re);
+    g.strokeStyle = '#f0f'; for (const s of places) g.strokeRect(s.x + 0.5, s.y + 0.5, s.w - 1, s.h - 1);
+    show(`${file} ${id.toString(16)} ops ${ops.length} ${places.map(s => s.name).join(' ')}`, raw.canvas, re);
     if (!review.has(specId)) review.set(specId, {});
     for (const l of shared && !ja ? PAL_LANGS : [lang]) review.get(specId)[l] = re;
     const hash = srcHash(pack, e40, e42);
-    pics.push({ hashes: LANGS.map((_, k) => ((shared && !ja ? k < 5 : k === li) ? hash : 0)), langs: shared && !ja ? 31 : 1 << li, file: file.split('/').pop(), id, srcW: raw.canvas.width, srcH: raw.canvas.height, w: split.canvas.width, h: split.canvas.height, ops, under: crop(und), glyph: crop(split.canvas), diff });
+    pics.push({ hashes: LANGS.map((_, k) => ((shared && !ja ? k < 5 : k === li) ? hash : 0)), langs: shared && !ja ? 31 : 1 << li, file: file.split('/').pop(), id, srcW: raw.canvas.width, srcH: raw.canvas.height, w: split.canvas.width, h: split.canvas.height, ops, under: crop(und), glyph: crop(split.canvas), slots: places });
   }
 }
 // One entry per distinct result: a picture that comes out the same in several languages (same source size, output,
 // operations and glyph layer) gets their bits in one mask.
 const merged = new Map();
 for (const p of pics) {
-  const key = JSON.stringify([p.id, p.srcW, p.srcH, p.w, p.h, p.ops, p.under, p.glyph]);
+  const key = JSON.stringify([p.id, p.srcW, p.srcH, p.w, p.h, p.ops, p.under, p.glyph, p.slots]);
   const m = merged.get(key);
   if (m) { m.langs |= p.langs; p.hashes.forEach((h, k) => { if (h) m.hashes[k] = h; }); } else merged.set(key, { ...p, hashes: [...p.hashes] });
 }
@@ -170,5 +178,5 @@ const res = await fetch('/out', { method: 'POST', body: JSON.stringify(out) });
   let y = 20; ids.forEach((id, i) => { g.fillText(id.toString(16), 4, y + 12); let xx = 56; LANGS.forEach((l, j) => { const cv = review.get(id)[l]; if (cv) g.drawImage(cv, xx, y, cv.width * S, cv.height * S); xx += colW[j]; }); y += rowH[i]; });
   c.id = 'review'; document.body.prepend(c);
 }
-document.getElementById('log').textContent = `posted ${out.length} pictures (${pics.length} before merging): ${await res.text()}; max diff ${Math.max(...pics.map(p => p.diff))}`;
+document.getElementById('log').textContent = `posted ${out.length} pictures (${pics.length} before merging): ${await res.text()}`;
 </script>

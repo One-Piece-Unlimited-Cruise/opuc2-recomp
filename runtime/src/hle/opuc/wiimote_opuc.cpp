@@ -8,25 +8,14 @@
 // empty. The game's WPAD/Bluetooth stack still runs translated underneath and simply sees no hardware.
 //
 // Sources, OR-ed together every read:
-//   keyboard + mouse  the Play app's control scheme (programs/apps/shared/web/input/controller.js, its default
-//             bindings, hardcoded; see kBindings below). Every action ends in Wii buttons / stick / acceleration:
-//               WASD stick (CapsLock toggles walk = half tilt), Space/K jump = B, LMB/J attack = A (hold charges),
-//               RMB/L shake attack = a held Remote swing (with a pickaxe / net in the hand: hold and drag to swing,
-//               see ToolFrame), Shift tap = dodge (A + B on one frame, on release within
-//               12 frames), Shift held = dash (C, -, C, then C held), Q skill 1 = C then C + A, R skill 2 = C then
-//               C + shake, MMB/T lock on = Z, wheel = switch target (Z double-tap), O = Nunchuk shake (break free),
-//               E/Enter = A, V = 1 (first-person look), C = - (character select), X = -, 1/2/3/4 = D-pad
-//               up/left/down/right (item slots / next page), arrows = D-pad, Esc = + (pause), Tab = +,
-//               Backspace = B.
-//             In menus and windows ("ui": any ProjProcess state other than AdventureMain / BattleMain, or an active
-//             AdvMain pause process) Esc and RMB mean B, WASD also send the D-pad and Shift is C, as in the Play app.
-//             Mouse look: on the field the mouse is captured (relative mode) and turns the follow / first-person
-//             camera ([game] mouse_camera; see "Mouse camera" below); menus free it, Alt held frees it, the rod
-//             keeps the game's camera, and with a pickaxe / net in the hand a drag with RMB / L held swings the tool
-//             instead of turning the camera. Not ported: the Play app's fishing simulation
-//             keys and its viewer-only keys. Input is ignored while the runtime overlay blocks input.
-//   gamepad   first SDL gamepad: South=A East=B West=1 North=2 Start=+ Back=- Guide=HOME, D-pad, left stick,
-//             left trigger=Z left shoulder=C, right shoulder=shake
+//   keyboard, mouse and gamepads  the actions of op_controls.cpp, bound on the F10 Controls page (input_mapping.h). Every
+//             action ends in Wii buttons / stick / acceleration. "ui" (a menu or a window is open) picks what an input that has
+//             a field and a menu meaning does.
+//             Camera: on the field the mouse is captured (relative mode) and turns the follow / first-person camera
+//             ([game] mouse_camera; see "Mouse camera" below), and so does the camera stick; menus and Alt free the mouse;
+//             the rod keeps the game's camera, and with a pickaxe / net in the hand the shake input held turns a drag into swings
+//             (ToolFrame).
+//             Input is ignored while the runtime overlay blocks input.
 //   script    OPUC_INPUT_SCRIPT="<sec>:<buttons>[:<dur>],..." with buttons joined by '+', e.g. "8:A:0.2,12:A+B"
 //             (SHOT=<name> asks tools/run.ps1 -ShotOnRequest for build/logs/run_<name>.png)
 //             (seconds since the first KPADRead; default duration 0.15 s). Stick: SX=-1..1 / SY=-1..1 tokens.
@@ -36,33 +25,35 @@
 //             "WHEEL" press keyboard / mouse inputs through the scheme above (for tests), e.g. "S3@40:KEY_LSHIFT:0.1";
 //             "MDX=<px>" / "MDY=<px>" move the mouse that many pixels a frame while the event lasts.
 //   OPUC_TRACE_INPUT=1 logs every change of the written hold word, the ui flag and shake pulses.
+//             "PAD<n>_<input>" presses an input of the n-th emulated gamepad (RECOMP_VIRTUAL_PADS, virtual_pads.h),
+//             "UI_<widget>" operates the F10 Controls page (controls_page.h).
 #include "hle_stubs.h"
 #include "dev_pages.h"
 #include "fishing_pc.h"
 #include "abi_bridge.h"
 #include "guest_function_imports.h"
+#include "controls_page.h"
 #include "input_bindings.h"
+#include "op_controls.h"
+#include "virtual_pads.h"
 #include "memory.h"
 #include "runtime_config.h"
 #include "runtime_log.h"
 
 #include <SDL3/SDL_events.h>
-#include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_scancode.h>
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include <deque>
 #include <map>
-#include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -76,156 +67,13 @@ constexpr uint32_t k2 = 0x0100, k1 = 0x0200, kB = 0x0400, kA = 0x0800, kMinus = 
 uint32_t KpadStatusSize() { return ::GuestRegion::CurrentFacts().kpadStatusSize; }
 constexpr double kPi = 3.14159265358979323846;
 
-// ---------------------------------------------------------------------------------------------------------------
-// Keyboard + mouse: the Play app's VirtualController (controller.js), default bindings only.
-// ---------------------------------------------------------------------------------------------------------------
-enum Act : uint8_t {
-    MoveUp, MoveDown, MoveLeft, MoveRight, WalkToggle, Jump, Dodge, Attack, Shake, Skill1, Skill2, LockOn, TargetNext,
-    Struggle, Interact, Look, CharSelect, Item1, Item2, Item3, ItemPage, DpadUp, DpadDown, DpadLeft, DpadRight, Pause,
-    Menu, Back, MinusBtn, kActCount
-};
-
-// Input codes: SDL scancodes, then the mouse buttons and the wheel after SDL_SCANCODE_COUNT.
-constexpr int kMouseLeft = SDL_SCANCODE_COUNT, kMouseMiddle = SDL_SCANCODE_COUNT + 1,
-              kMouseRight = SDL_SCANCODE_COUNT + 2, kWheel = SDL_SCANCODE_COUNT + 3, kCodeCount = SDL_SCANCODE_COUNT + 4;
-
-struct Binding { Act act; int code; };
-// controller.js ACTIONS defaults (KeyboardEvent.code -> SDL scancode; Mouse0/1/2 = left/middle/right).
-constexpr Binding kBindings[] = {
-    {MoveUp, SDL_SCANCODE_W}, {MoveDown, SDL_SCANCODE_S}, {MoveLeft, SDL_SCANCODE_A}, {MoveRight, SDL_SCANCODE_D},
-    {WalkToggle, SDL_SCANCODE_CAPSLOCK},
-    {Jump, SDL_SCANCODE_SPACE}, {Jump, SDL_SCANCODE_K},
-    {Dodge, SDL_SCANCODE_LSHIFT}, {Dodge, SDL_SCANCODE_RSHIFT},
-    {Attack, kMouseLeft}, {Attack, SDL_SCANCODE_J},
-    {Shake, kMouseRight}, {Shake, SDL_SCANCODE_L},
-    {Skill1, SDL_SCANCODE_Q}, {Skill2, SDL_SCANCODE_R},
-    {LockOn, kMouseMiddle}, {LockOn, SDL_SCANCODE_T},
-    {TargetNext, kWheel},
-    {Struggle, SDL_SCANCODE_O},
-    {Interact, SDL_SCANCODE_E}, {Interact, SDL_SCANCODE_RETURN},
-    {Look, SDL_SCANCODE_V},
-    {CharSelect, SDL_SCANCODE_C},
-    {Item1, SDL_SCANCODE_1}, {Item2, SDL_SCANCODE_2}, {Item3, SDL_SCANCODE_3}, {ItemPage, SDL_SCANCODE_4},
-    {DpadUp, SDL_SCANCODE_UP}, {DpadDown, SDL_SCANCODE_DOWN}, {DpadLeft, SDL_SCANCODE_LEFT},
-    {DpadRight, SDL_SCANCODE_RIGHT},
-    {Pause, SDL_SCANCODE_ESCAPE}, {Menu, SDL_SCANCODE_TAB}, {Back, SDL_SCANCODE_BACKSPACE},
-    {MinusBtn, SDL_SCANCODE_X},
-};
-constexpr int kDodgeTapFrames = 12;   // <= 200 ms counts as a tap (dodge on release); longer starts the dash
-
-struct Macro { bool A = false, B = false, C = false, Z = false, PLUS = false, shake = false; };
-// Macro from a button list, e.g. Mac("CA") = C + A; letters A B C Z P (= +) S (= Remote shake).
-Macro Mac(const char* bits) {
-    Macro m;
-    for (const char* p = bits; *p; ++p) {
-        switch (*p) {
-        case 'A': m.A = true; break; case 'B': m.B = true; break; case 'C': m.C = true; break;
-        case 'Z': m.Z = true; break; case 'P': m.PLUS = true; break; case 'S': m.shake = true; break;
-        default: break;
-        }
-    }
-    return m;
-}
-
-struct Keyboard {
-    std::mutex m;
-    std::array<bool, kCodeCount> held{};
-    std::array<bool, kCodeCount> latched{};   // pressed since the last sample: a tap shorter than a frame counts once
-    std::array<std::vector<Act>, kCodeCount> acts{};
-    std::deque<Macro> queue;
-    int wheel = 0;
-    double mouseDx = 0, mouseDy = 0;   // mouse movement since the last sample, pixels (fishing Remote input / lean)
-    bool walk = false;
-    struct { bool on = false; int frames = 0; bool dash = false; int hold = 0; } dodge;
-    uint64_t frame = 0;
+// What this file keeps about the controls (op_controls.cpp).
+struct Controls {
+    uint64_t frame = 0;                  // samples so far
     std::atomic<bool> ui{true};
     std::atomic<bool> captured{false};   // relative mouse mode is on (OpucInput_UpdateMouseCapture)
-    std::atomic<bool> mouseTool{false};  // the rod out, or RMB / L held with a pickaxe / net: the mouse drives the remote
-    bool watching = false;
+    std::atomic<bool> mouseTool{false};  // the rod out, or the shake input held with a pickaxe / net: the mouse drives the remote
 } kb;
-
-bool ActHeldLocked(Act a) {
-    for (const Binding& b : kBindings)
-        if (b.act == a && (kb.held[b.code] || kb.latched[b.code])) return true;
-    return false;
-}
-
-void PressLocked(int code) {
-    if (code < 0 || code >= kCodeCount || kb.held[code]) return;
-    kb.held[code] = true;
-    kb.latched[code] = true;
-    const bool ui = kb.ui.load(std::memory_order_relaxed);
-    for (Act a : kb.acts[code]) {
-        switch (a) {
-        case WalkToggle: kb.walk = !kb.walk; break;
-        case Skill1: kb.queue.insert(kb.queue.end(), {Mac("C"), Mac("CA"), Mac("CA"), Mac("C")}); break;
-        case Skill2: kb.queue.insert(kb.queue.end(), {Mac("C"), Mac("CS"), Mac("C"), Mac("C")}); break;
-        case Pause: kb.queue.insert(kb.queue.end(), 2, ui ? Mac("B") : Mac("P")); break;
-        case Menu: kb.queue.insert(kb.queue.end(), 2, Mac("P")); break;
-        case Dodge: kb.dodge.on = true; kb.dodge.frames = 0; kb.dodge.dash = false; break;
-        default: break;
-        }
-    }
-}
-
-void ReleaseLocked(int code) {
-    if (code < 0 || code >= kCodeCount || !kb.held[code]) return;
-    kb.held[code] = false;
-    bool dodgeKey = false;
-    for (Act a : kb.acts[code]) dodgeKey |= a == Dodge;
-    if (dodgeKey && kb.dodge.on) {
-        bool stillHeld = false;
-        for (const Binding& b : kBindings) stillHeld |= b.act == Dodge && kb.held[b.code];
-        if (!stillHeld) {
-            // Tap: A + B on the same frame (the evade trigger, EvadeCanEnter 80052CD8). Hold: the dash ends with C.
-            if (!kb.dodge.dash && !kb.ui.load(std::memory_order_relaxed)) {
-                kb.queue.push_front(Mac("AB"));
-                kb.queue.push_front(Mac("AB"));
-            }
-            kb.dodge.on = false;
-        }
-    }
-}
-
-void ClearLocked() {
-    kb.held.fill(false);
-    kb.latched.fill(false);
-    kb.dodge.on = false;
-}
-
-int MouseCode(uint8_t button) {
-    return button == SDL_BUTTON_LEFT ? kMouseLeft : button == SDL_BUTTON_MIDDLE ? kMouseMiddle
-         : button == SDL_BUTTON_RIGHT ? kMouseRight : -1;
-}
-
-// Runs on the thread that pumps SDL events (aurora's SDL_PollEvent). Key repeats are ignored, as in the Play app.
-bool SDLCALL EventWatch(void*, SDL_Event* e) {
-    if (InputBindings::InputBlocked()) {
-        // The runtime overlay owns input; drop what is held so nothing sticks when it closes.
-        std::lock_guard<std::mutex> l(kb.m);
-        ClearLocked();
-        return true;
-    }
-    std::lock_guard<std::mutex> l(kb.m);
-    switch (e->type) {
-    case SDL_EVENT_KEY_DOWN: if (!e->key.repeat) PressLocked(e->key.scancode); break;
-    case SDL_EVENT_KEY_UP: ReleaseLocked(e->key.scancode); break;
-    case SDL_EVENT_MOUSE_BUTTON_DOWN: PressLocked(MouseCode(e->button.button)); break;
-    case SDL_EVENT_MOUSE_BUTTON_UP: ReleaseLocked(MouseCode(e->button.button)); break;
-    case SDL_EVENT_MOUSE_WHEEL: if (e->wheel.y != 0) kb.wheel++; break;
-    case SDL_EVENT_MOUSE_MOTION: kb.mouseDx += e->motion.xrel; kb.mouseDy += e->motion.yrel; break;
-    case SDL_EVENT_WINDOW_FOCUS_LOST: ClearLocked(); break;
-    default: break;
-    }
-    return true;
-}
-
-void InitKeyboard() {
-    for (const Binding& b : kBindings) kb.acts[b.code].push_back(b.act);
-    kb.watching = SDL_AddEventWatch(EventWatch, nullptr);
-    if (!kb.watching)
-        RT_LOG(RT_TAG_HLE) << "[opuc] keyboard/mouse scheme: SDL_AddEventWatch failed: " << SDL_GetError() << std::endl;
-}
 
 // ui (controller.js context().ui): menus and windows. Everything but AdventureMain (3) / BattleMain (2) is a menu
 // or a screen with no field; inside them an active AdvMain pause process (menus, talk windows, scenes) is one too.
@@ -253,97 +101,7 @@ bool GameUi(uint32_t projState) {
     }
 }
 
-struct KbSample {
-    uint32_t hold = 0;
-    float sx = 0, sy = 0;
-    bool shake = false, shakePulse = false, nunchukShake = false;
-    bool toolKey = false;           // the shake key (RMB / L) held in the field: a held tool's drag swing
-    double mousePxX = 0, mousePxY = 0;  // mouse movement this frame, pixels
-    OpucFishing::PadIn fish;   // the Play app's Fishing key group (read while the rod is out)
-};
 constexpr double kLookRadPerPx = 0.0025;   // controller.js LOOK_RAD_PER_PX
-
-// controller.js read(): one sample per 60 Hz game frame.
-KbSample ReadKeyboard(bool ui, const std::array<bool, kCodeCount>& scriptKeys, int scriptWheel) {
-    std::lock_guard<std::mutex> l(kb.m);
-    kb.ui.store(ui, std::memory_order_relaxed);
-    // Script key presses behave like real key events (edges included).
-    static std::array<bool, kCodeCount> lastScript{};
-    for (int c = 0; c < kCodeCount; ++c) {
-        if (scriptKeys[c] && !lastScript[c]) PressLocked(c);
-        if (!scriptKeys[c] && lastScript[c]) ReleaseLocked(c);
-    }
-    lastScript = scriptKeys;
-    kb.wheel += scriptWheel;
-    auto h = [](Act a) { return ActHeldLocked(a); };
-
-    // Dash: held past the tap window -> C, release, C held (a double-tap within 12 frames, DashCanEnter 800519c4).
-    bool dashC = false;
-    if (kb.dodge.on) {
-        kb.dodge.frames++;
-        if (!kb.dodge.dash && kb.dodge.frames > kDodgeTapFrames && !ui) {
-            kb.dodge.dash = true;
-            kb.queue.insert(kb.queue.end(), {Mac("C"), Macro{}, Mac("C")});
-            kb.dodge.hold = 3;
-        }
-        if (kb.dodge.dash) { if (kb.dodge.hold > 0) kb.dodge.hold--; else dashC = true; }
-    }
-    // Switch target: a Z double-tap (LockOn 12-frame window). The Play app sends it only while locked on; the native
-    // build has no lock-on flag here, so it is sent whenever the field has control.
-    if (kb.wheel > 0) {
-        if (!ui) kb.queue.insert(kb.queue.end(), {Mac("Z"), Macro{}, Mac("Z"), Macro{}});
-        kb.wheel = 0;
-    }
-    Macro m;
-    if (!kb.queue.empty()) { m = kb.queue.front(); kb.queue.pop_front(); }
-
-    const bool rmb = kb.held[kMouseRight] || kb.latched[kMouseRight];
-    const bool mouseShake = h(Shake) && !(ui && rmb);
-    KbSample s;
-    if (h(Attack) || h(Interact) || m.A) s.hold |= kA;
-    if (h(Jump) || h(Back) || (ui && rmb) || m.B) s.hold |= kB;
-    if (dashC || m.C || (ui && h(Dodge))) s.hold |= kC;   // in menus the dodge key is C (Arrange, Zoom Map)
-    if (h(LockOn) || m.Z) s.hold |= kZ;
-    if (h(Look)) s.hold |= k1;
-    if (m.PLUS) s.hold |= kPlus;
-    if (h(MinusBtn) || h(CharSelect)) s.hold |= kMinus;
-    // In menus and windows the movement keys also send the D-pad.
-    if (h(DpadUp) || h(Item1) || (ui && h(MoveUp))) s.hold |= kUp;
-    if (h(DpadLeft) || h(Item2) || (ui && h(MoveLeft))) s.hold |= kLeft;
-    if (h(DpadDown) || h(Item3) || (ui && h(MoveDown))) s.hold |= kDown;
-    if (h(DpadRight) || h(ItemPage) || (ui && h(MoveRight))) s.hold |= kRight;
-
-    float x = (h(MoveRight) ? 1.f : 0.f) - (h(MoveLeft) ? 1.f : 0.f);
-    float y = (h(MoveUp) ? 1.f : 0.f) - (h(MoveDown) ? 1.f : 0.f);
-    const float len = std::sqrt(x * x + y * y);
-    if (len > 1.f) { x /= len; y /= len; }
-    if (kb.walk) { x *= 0.5f; y *= 0.5f; }   // inside the 0.2-0.82 band (walk, lock-on strafe)
-    s.sx = x;
-    s.sy = y;
-    s.shake = mouseShake && !ui;
-    s.shakePulse = m.shake;
-    s.nunchukShake = h(Struggle);
-    // Fishing group defaults: fishCast Mouse0 / J (= Attack), fishHook Mouse2 / L (= Shake), lean A / D and raise W
-    // (= the move keys), fishQuit Space / Backspace (= Jump / Back).
-    static bool prevHook = false, prevQuit = false;
-    const bool hook = h(Shake), quit = h(Jump) || h(Back);
-    s.fish.cast = h(Attack);
-    s.fish.hookEdge = hook && !prevHook;
-    s.fish.quitEdge = quit && !prevQuit;
-    prevHook = hook;
-    prevQuit = quit;
-    s.fish.sx = x;
-    s.fish.sy = y;
-    s.toolKey = h(Shake) && !ui;
-    s.mousePxX = kb.mouseDx;
-    s.mousePxY = kb.mouseDy;
-    s.fish.mouseDx = kb.mouseDx * kLookRadPerPx;
-    s.fish.mouseDy = kb.mouseDy * kLookRadPerPx;
-    kb.mouseDx = kb.mouseDy = 0;
-    kb.frame++;
-    kb.latched.fill(false);
-    return s;
-}
 
 // Play app accelerations are in g in its remote frame (+y = pointing direction, +z = top face, rest (0, 0, 1)).
 // KPAD's frame reads (0, -1, 0) for a remote held level and pointing at the screen, and a forward swing on z
@@ -375,9 +133,13 @@ struct ScriptEvent {
     double at = 0, dur = 0.15;
     uint32_t buttons = 0;
     float sx = 0, sy = 0;
-    bool stick = false, shake = false, wheel = false;
+    bool stick = false, shake = false;
     float mdx = 0, mdy = 0;  // MDX= / MDY=: mouse movement in pixels per frame while the event is active
-    std::vector<int> keys;   // scheme input codes (KEY_* / MOUSE_*)
+    std::vector<InputMapping::HostInput> keys;   // KEY_* / MOUSE_* / WHEEL
+    std::vector<std::string> pads;               // PAD<n>_*
+    bool padsDown = false;
+    std::vector<std::string> page;               // UI_*: the F10 Controls page, once at the start
+    bool pageDone = false;
     std::string shot;        // SHOT=<name>: ask tools/run.ps1 for a screenshot (a request file in OPUC_SHOT_DIR)
     bool shotFired = false;
 };
@@ -386,13 +148,11 @@ struct State {
     bool init = false;
     std::chrono::steady_clock::time_point start;
     std::vector<ScriptEvent> script;
-    std::vector<bool> wheelFired;
     std::map<uint32_t, double> stateEntered;   // ProjProcess state id -> first time seen (s since first KPADRead)
     uint32_t lastHold = 0;
     bool lastUi = false;
     bool trace = false;
     float lastAccValue = 1.f;
-    SDL_Gamepad* pad = nullptr;
 } g;
 
 uint32_t ParseButton(const std::string& t, ScriptEvent& e) {
@@ -401,14 +161,16 @@ uint32_t ParseButton(const std::string& t, ScriptEvent& e) {
     if (t == "UP") return kUp; if (t == "DOWN") return kDown; if (t == "LEFT") return kLeft; if (t == "RIGHT") return kRight;
     if (t == "Z") return kZ; if (t == "C") return kC;
     if (t == "SHAKE") { e.shake = true; return 0; }
-    if (t == "WHEEL") { e.wheel = true; return 0; }
+    if (t == "WHEEL") { e.keys.push_back(InputMapping::Wheel(InputMapping::Up)); return 0; }
+    if (t.rfind("UI_", 0) == 0) { e.page.push_back(t); return 0; }
+    if (t.rfind("PAD", 0) == 0) { e.pads.push_back(t); return 0; }
     if (t.rfind("SHOT=", 0) == 0) { e.shot = t.substr(5); return 0; }
-    if (t == "MOUSE_LEFT") { e.keys.push_back(kMouseLeft); return 0; }
-    if (t == "MOUSE_MIDDLE") { e.keys.push_back(kMouseMiddle); return 0; }
-    if (t == "MOUSE_RIGHT") { e.keys.push_back(kMouseRight); return 0; }
+    if (t == "MOUSE_LEFT") { e.keys.push_back(InputMapping::Mouse(SDL_BUTTON_LEFT)); return 0; }
+    if (t == "MOUSE_MIDDLE") { e.keys.push_back(InputMapping::Mouse(SDL_BUTTON_MIDDLE)); return 0; }
+    if (t == "MOUSE_RIGHT") { e.keys.push_back(InputMapping::Mouse(SDL_BUTTON_RIGHT)); return 0; }
     if (t.rfind("KEY_", 0) == 0) {
         const SDL_Scancode sc = SDL_GetScancodeFromName(t.c_str() + 4);
-        if (sc != SDL_SCANCODE_UNKNOWN) { e.keys.push_back(sc); return 0; }
+        if (sc != SDL_SCANCODE_UNKNOWN) { e.keys.push_back(InputMapping::Key(sc)); return 0; }
     }
     if (t.rfind("SX=", 0) == 0) { e.stick = true; e.sx = std::strtof(t.c_str() + 3, nullptr); return 0; }
     if (t.rfind("SY=", 0) == 0) { e.stick = true; e.sy = std::strtof(t.c_str() + 3, nullptr); return 0; }
@@ -422,7 +184,6 @@ void Init() {
     g.init = true;
     g.start = std::chrono::steady_clock::now();
     g.trace = std::getenv("OPUC_TRACE_INPUT") != nullptr;
-    InitKeyboard();
     if (const char* s = std::getenv("OPUC_INPUT_SCRIPT")) {
         std::string all(s);
         size_t pos = 0;
@@ -454,20 +215,8 @@ void Init() {
             }
             g.script.push_back(e);
         }
-        g.wheelFired.assign(g.script.size(), false);
         RT_LOG(RT_TAG_HLE) << "[opuc] input script: " << g.script.size() << " event(s)" << std::endl;
     }
-}
-
-void OpenGamepad() {
-    if (g.pad) return;
-    int count = 0;
-    SDL_JoystickID* ids = SDL_GetGamepads(&count);
-    if (ids && count > 0) {
-        g.pad = SDL_OpenGamepad(ids[0]);
-        if (g.pad) RT_LOG(RT_TAG_HLE) << "[opuc] virtual Wii Remote reads gamepad '" << SDL_GetGamepadName(g.pad) << "'" << std::endl;
-    }
-    SDL_free(ids);
 }
 
 // ProjProcess state id: *(0x80697790) -> ALTask, state at +0x64 (same read as milestones.cpp; vault boot-flow).
@@ -490,8 +239,18 @@ struct Sample {
     bool ui = false;
     bool toolKey = false, padShake = false;
     bool scriptMouse = false;   // an OPUC_INPUT_SCRIPT MDX / MDY event moved the mouse this frame
+    bool stickCamera = false;   // the camera stick is pushed
     double mousePxX = 0, mousePxY = 0;
-    OpucFishing::PadIn fish;
+};
+
+// Presses and releases the emulated gamepad inputs of a script event when it starts and ends.
+struct PadEdges {
+    ScriptEvent& event;
+    bool before;
+    ~PadEdges() {
+        if (event.padsDown == before) return;
+        for (const std::string& name : event.pads) VirtualPads::Set(name, event.padsDown);
+    }
 };
 
 Sample Poll() {
@@ -502,10 +261,11 @@ Sample Poll() {
     s.ui = GameUi(state);
 
     // Script events: Wii buttons go straight into the sample; KEY_/MOUSE_/WHEEL tokens go through the scheme.
-    std::array<bool, kCodeCount> scriptKeys{};
-    int scriptWheel = 0;
+    std::vector<InputMapping::HostInput> held;
     for (size_t i = 0; i < g.script.size(); ++i) {
         ScriptEvent& e = g.script[i];
+        const bool padsWereDown = std::exchange(e.padsDown, false);
+        const auto padsAtEnd = PadEdges{e, padsWereDown};
         double base = 0;
         if (e.gate >= 0) {
             const auto it = g.stateEntered.find(static_cast<uint32_t>(e.gate));
@@ -517,13 +277,12 @@ Sample Poll() {
             if (e.stick) { s.sx += e.sx; s.sy += e.sy; }
             if (e.shake) s.shakePulse = true;
             if (e.mdx != 0 || e.mdy != 0) {
-                std::lock_guard<std::mutex> l(kb.m);
-                kb.mouseDx += e.mdx;
-                kb.mouseDy += e.mdy;
+                InputMapping::AddMouseMotion(e.mdx, e.mdy);
                 s.scriptMouse = true;
             }
-            for (int c : e.keys) scriptKeys[c] = true;
-            if (e.wheel && !g.wheelFired[i]) { scriptWheel++; g.wheelFired[i] = true; }
+            held.insert(held.end(), e.keys.begin(), e.keys.end());
+            e.padsDown = !e.pads.empty();
+            if (!std::exchange(e.pageDone, true)) for (const std::string& name : e.page) ControlsPage::Script(name);
             if (!e.shot.empty() && !e.shotFired) {
                 e.shotFired = true;
                 if (const char* dir = std::getenv("OPUC_SHOT_DIR")) {
@@ -534,40 +293,20 @@ Sample Poll() {
         }
     }
 
-    const KbSample k = ReadKeyboard(s.ui, scriptKeys, scriptWheel);
+    kb.ui.store(s.ui, std::memory_order_relaxed);
+    const OpControls::Sample k = OpControls::Read(s.ui, held);
+    kb.frame++;
     s.hold |= k.hold;
     s.sx += k.sx;
     s.sy += k.sy;
     s.shake |= k.shake;
     s.shakePulse |= k.shakePulse;
     s.nunchukShake |= k.nunchukShake;
-    s.fish = k.fish;
     s.toolKey = k.toolKey;
-    s.mousePxX = k.mousePxX;
-    s.mousePxY = k.mousePxY;
-
-    OpenGamepad();
-    if (g.pad) {
-        auto b = [](SDL_GamepadButton x) { return SDL_GetGamepadButton(g.pad, x); };
-        if (b(SDL_GAMEPAD_BUTTON_SOUTH)) s.hold |= kA;
-        if (b(SDL_GAMEPAD_BUTTON_EAST)) s.hold |= kB;
-        if (b(SDL_GAMEPAD_BUTTON_WEST)) s.hold |= k1;
-        if (b(SDL_GAMEPAD_BUTTON_NORTH)) s.hold |= k2;
-        if (b(SDL_GAMEPAD_BUTTON_START)) s.hold |= kPlus;
-        if (b(SDL_GAMEPAD_BUTTON_BACK)) s.hold |= kMinus;
-        if (b(SDL_GAMEPAD_BUTTON_GUIDE)) s.hold |= kHome;
-        if (b(SDL_GAMEPAD_BUTTON_DPAD_UP)) s.hold |= kUp;
-        if (b(SDL_GAMEPAD_BUTTON_DPAD_DOWN)) s.hold |= kDown;
-        if (b(SDL_GAMEPAD_BUTTON_DPAD_LEFT)) s.hold |= kLeft;
-        if (b(SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) s.hold |= kRight;
-        if (b(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) s.hold |= kC;
-        if (b(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) { s.shake = true; s.padShake = true; }
-        if (SDL_GetGamepadAxis(g.pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 16000) s.hold |= kZ;
-        const float ax = SDL_GetGamepadAxis(g.pad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
-        const float ay = -SDL_GetGamepadAxis(g.pad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.0f;
-        if (std::fabs(ax) > 0.15f) s.sx += ax;
-        if (std::fabs(ay) > 0.15f) s.sy += ay;
-    }
+    s.padShake = k.padShake;
+    s.stickCamera = k.stickCamera;
+    s.mousePxX = k.lookX;
+    s.mousePxY = k.lookY;
     const float mag = std::sqrt(s.sx * s.sx + s.sy * s.sy);
     if (mag > 1.0f) { s.sx /= mag; s.sy /= mag; }
     return s;
@@ -587,7 +326,7 @@ void WriteF32(uint32_t at, float v) {
 // most of them, so while a tool is in the hand the shake key sends one clean gesture per stroke instead:
 //   hold RMB (or L) and drag the mouse top to bottom: the 40 ms tip pull (0, +2.6, -1) g -> detector 0 -> 2;
 //   hold RMB and drag sideways: 15 ms at (+-0.8, -1, 1.5) g -> detector 1 (x > 0, bit 8) or 2 (x < 0, bit 4);
-//   a click (released within 20 frames without a stroke) or the gamepad's right shoulder: the overhead swing.
+//   a click (released within 20 frames without a stroke) or the shake button of a gamepad: the overhead swing.
 // One swing per stroke: a long drag swings once; an upward drag rearms the overhead swing (chopping: down, up, down),
 // a sideways swing rearms the other side (sweeping back and forth), a new press rearms all.
 // Checked by script (OPUC_TRACE_INPUT): each stroke publishes its gesture and the CanEnter takes it, pickaxe and net.
@@ -726,10 +465,10 @@ void MouseCameraFrame(const Sample& s, bool fishing, bool toolDrag) {
     const bool captured = kb.captured.load(std::memory_order_relaxed);
     if (captured && !wasCaptured) settle = 2;
     wasCaptured = captured;
-    const bool on = !s.ui && !fishing && RuntimeConfigFile::MouseCamera(true) && (captured || s.scriptMouse);
+    const bool on = !s.ui && !fishing && ((RuntimeConfigFile::MouseCamera(true) && (captured || s.scriptMouse)) || s.stickCamera);
     kb.mouseTool.store(fishing || toolDrag, std::memory_order_relaxed);
-    if (s.scriptMouse) mcam.scriptSeen = true;
-    mcam.zoomOk = !s.ui && !fishing && RuntimeConfigFile::MouseCamera(true) && (captured || mcam.scriptSeen);
+    if (s.scriptMouse || s.stickCamera) mcam.scriptSeen = true;  // the camera turns without a captured mouse
+    mcam.zoomOk = !s.ui && !fishing && ((RuntimeConfigFile::MouseCamera(true) && captured) || mcam.scriptSeen);
     mcam.dyaw = 0;
     mcam.dpitch = 0;
     if (on && toolDrag) {   // the drag is the tool's swing: the camera holds still, the held auto swing runs out
@@ -742,7 +481,7 @@ void MouseCameraFrame(const Sample& s, bool fishing, bool toolDrag) {
         mcam.fracYaw = mcam.fracPitch = 0;
         return;
     }
-    if (settle > 0 && !s.scriptMouse) { settle--; return; }
+    if (settle > 0 && !s.scriptMouse && !s.stickCamera) { settle--; return; }
     if (s.mousePxX == 0 && s.mousePxY == 0) {
         if (mcam.hold > 0) mcam.hold--;
         return;
@@ -882,6 +621,8 @@ uint32_t ApplyMouseCamera(uint32_t rowPtrField, const char* what, bool solo) {
 
 } // namespace
 
+void OpucPcArt_Update();  // pc_pictures.cpp
+
 extern "C" void OpucMouseCam_SoloUpdateRotation(CpuContext* ctx) {
     uint32_t mgr = 0;
     const uint32_t vel = ctx->gpr[4];
@@ -1019,13 +760,16 @@ extern "C" int32_t KPADRead_OPUC(uint32_t chan, uint32_t buf, uint32_t length) {
     sampleAcc -= n;
     n = std::clamp(n, 1, static_cast<int>(std::min<uint32_t>(length, 16)));
     const Sample s = Poll();
+    OpucPcArt_Update();
     OpucDev::Tick();  // the Dev Debug switches held each frame (dev_pages.cpp)
     uint32_t hold = s.hold;
 
     // Fishing owns A, B, D-pad Right and the accelerometer while the player fishes (fishing_pc.cpp).
     static uint32_t lastPhysHold = 0;
     static bool lastShake = false;
-    OpucFishing::PadIn fin = s.fish;
+    OpucFishing::PadIn fin;
+    fin.mouseDx = s.mousePxX * kLookRadPerPx;
+    fin.mouseDy = s.mousePxY * kLookRadPerPx;
     fin.cast = (s.hold & kA) != 0;
     fin.quitEdge = (s.hold & kB) && !(lastPhysHold & kB);
     fin.hookEdge = (s.shake && !lastShake) || s.shakePulse;
@@ -1113,7 +857,7 @@ void OpucInput_UpdateMouseCapture() {
     static SDL_Window* captured = nullptr;
     SDL_Window* focus = SDL_GetKeyboardFocus();
     const bool alt = (SDL_GetModState() & SDL_KMOD_ALT) != 0;
-    const bool field = kb.watching && RuntimeConfigFile::MouseCamera(true) && !InputBindings::InputBlocked() &&
+    const bool field = RuntimeConfigFile::MouseCamera(true) && !InputBindings::InputBlocked() &&
                        !kb.ui.load(std::memory_order_relaxed) && !alt;
     // Test switch OPUC_MOUSE_CAPTURE=0: never capture (scripted runs keep the desktop's mouse; MDX / MDY still turn
     // the camera).

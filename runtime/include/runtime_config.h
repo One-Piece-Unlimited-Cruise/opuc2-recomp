@@ -96,6 +96,9 @@ struct RuntimeUserConfig {
     // PC button art (hle/opuc/pc_pictures.cpp; the Play tab's pcart.js): tutorial, prompt and menu help pictures
     // with the bound keys instead of Wii Remote buttons.
     std::optional<bool> pcButtonArt;
+    std::optional<std::string> buttonIcons;  // button_icons.h
+    // [keyboard] and [gamepad_<kind>]: action -> input names (input_mapping.h).
+    std::map<std::string, std::map<std::string, std::vector<std::string>>> inputBindings;
     // Mouse camera (hle/opuc/wiimote_opuc.cpp; the Play tab's mouse look, not in the game): the mouse is captured on
     // the field and turns the follow camera; sensitivity scales 0.0025 rad per pixel, invert flips the vertical.
     std::optional<bool> mouseCamera;
@@ -492,6 +495,15 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
     config.fishingAssist = FindConfigValue<bool>(document, "game", "fishing_assist");
     config.fishingPcGuide = FindConfigValue<bool>(document, "game", "fishing_pc_guide");
     config.pcButtonArt = FindConfigValue<bool>(document, "game", "pc_button_art");
+    config.buttonIcons = FindConfigValue<std::string>(document, "game", "button_icons");
+    if (document.is_table()) {
+        for (const auto& [section, table] : document.as_table()) {
+            if (!table.is_table() || (section != "keyboard" && !section.starts_with("gamepad_"))) continue;
+            for (const auto& [key, value] : table.as_table()) {
+                if (auto names = FindConfigValue<std::vector<std::string>>(document, section, key)) config.inputBindings[section][key] = std::move(*names);
+            }
+        }
+    }
     config.mouseCamera = FindConfigValue<bool>(document, "game", "mouse_camera");
     config.mouseCameraSensitivity = FindConfigFloat(document, "game", "mouse_camera_sensitivity");
     config.mouseCameraInvertY = FindConfigValue<bool>(document, "game", "mouse_camera_invert_y");
