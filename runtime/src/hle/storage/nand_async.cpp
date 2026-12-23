@@ -83,7 +83,18 @@ PPC_NATIVE_OVERRIDE(802C7DA0 /*mkw:8019C990*/, NANDPrivateOpenAsync_HLE, int32_t
     (uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, fileInfoPtr, mode, callbackPtr, commandBlockPtr));
 
-NAND_ASYNC_FWD_BODY(NANDPrivateSafeOpenAsync_HLE, NANDSafeOpen_HLE,
+// The SDK stores open flag 3 when the command block's async flag is 0 and 5 when it is set (802C8474 / 802C8480, 802C854C / 802C855C);
+// NANDSafeCloseAsync (802C85E8) then takes only the matching one. The async entry marks a successful open with flag 5.
+static int32_t NANDSafeOpenAsyncBody(uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode,
+                                     uint32_t tempBufferPtr, uint32_t tempBufferSize) {
+    const int32_t result = NANDSafeOpen_HLE(pathPtr, fileInfoPtr, mode, tempBufferPtr, tempBufferSize);
+    if (result == NAND_RESULT_OK) {
+        Memory::Write8(fileInfoPtr + 0x8a, NAND_OPEN_FLAG_SAFE_OPEN_ASYNC);
+    }
+    return result;
+}
+
+NAND_ASYNC_FWD_BODY(NANDPrivateSafeOpenAsync_HLE, NANDSafeOpenAsyncBody,
     (uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode, uint32_t tempBufferPtr, uint32_t tempBufferSize,
      uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, fileInfoPtr, mode, tempBufferPtr, tempBufferSize))
@@ -416,9 +427,8 @@ extern "C" int32_t NANDSafeClose_HLE(uint32_t fileInfoPtr) {
         return result;
     }
 
-    Memory::Write8(fileInfoPtr + 0x8a,
-                   (openFlag == NAND_OPEN_FLAG_SAFE_OPEN) ? NAND_OPEN_FLAG_SAFE_CLOSED
-                                                          : NAND_OPEN_FLAG_SAFE_CLOSED_ASYNC);
+    // The SDK stores 4 on both completion paths (802C8800, 802C8898); no code stores a 6.
+    Memory::Write8(fileInfoPtr + 0x8a, NAND_OPEN_FLAG_SAFE_CLOSED);
     return NAND_RESULT_OK;
 }
 OPUC_UNBOUND(PPC_NATIVE_OVERRIDE, 8019CF28, NANDSafeClose_HLE, int32_t, (uint32_t fileInfoPtr), (fileInfoPtr));

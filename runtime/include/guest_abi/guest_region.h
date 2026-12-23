@@ -60,9 +60,11 @@ struct Facts {
 
 // The canonical release, PAL RIUPAF: game code 'RIUP' (title id 00010000-52495550), MEM1 arena lo 0x806ADFC0 (OSInit
 // 80278ED8 BI2 branch ALIGN32(0x806ADFA8), the value the retail boot reports; the static __ArenaLo constant is
-// 0x806AFFC0), VI tv format 1 (PAL), .ctors 0x8050DC00, bss 0x805F5400 + 0xA8BA8.
+// 0x806AFFC0), .ctors 0x8050DC00, bss 0x805F5400 + 0xA8BA8.
 // Source: vault entities/disc-layout (game id) and entities/main-dol-layout (OSInit section, MEM1 arena).
-inline constexpr Facts kPal = {"RIUPAF", 0u, 0x52495550u, 1u, 0x806ADFC0u, "EUR", "RVL-001(EUR)", "LEH", "PAL", "EU",
+// VI tv format 5 (VI_EURGB60): a PAL Wii set to 60 Hz, which is also what SCGetEuRgb60Mode answers (hle/sc.cpp). The game's
+// ChooseRenderMode 804F6638 then takes its own PAL 60 Hz mode; with 0 (the old VIInit seed) it took the NTSC one.
+inline constexpr Facts kPal = {"RIUPAF", 0u, 0x52495550u, 5u, 0x806ADFC0u, "EUR", "RVL-001(EUR)", "LEH", "PAL", "EU",
                                0x8050DC00u, 0x8069DFA8u, 0x41460100u, 0xB0u, true, 0x0035161Fu};
 // NTSC-J RIUJAF: game code 'RIUJ' (title id 00010000-5249554A), title IOS33 (TMD 0x184 = 0x0000000100000021; v3091
 // assumed, OSInit compares only the major), VI tv format 0 (NTSC), .ctors 0x804FBA00 (DOL data

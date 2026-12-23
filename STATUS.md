@@ -3,6 +3,12 @@
 The hand-off between sessions. Read this first; update it last. One iteration of the loop is described in
 [LOOP.md](LOOP.md). Measured numbers live in the metrics block below (rewritten by `node programs/Recomp/tools/status.mjs`).
 
+**SDK behaviour checked against this game's code (2026-12-23).** `OSCreateThread` fills the FP registers of a new thread with -1
+(0x100 bytes each, all releases), not 0. `NANDSafeOpenAsync` marks the file with open flag 5 and a safe close always stores 4. PAL
+`VIInit` seeds TV format 5 (a PAL Wii at 60 Hz), so `ChooseRenderMode` takes the game's PAL 60 Hz mode instead of the NTSC one. Not
+needed here: `NANDMove` (not linked), `VIGetScanMode` from the real mode (asked once, before any `VIConfigure`: interlaced),
+the WUD pump (no spin in `KPADInit`), other IPC heap sizes or ISFS flag polarity (same in all releases).
+
 **Fixes and tools shared between the recompilations (2026-12-23).** Async DVD reads complete on a later drain (`DVD_HLE_DrainCompletions`: every VI retrace, `DVDGetDriveStatus`,
   `DVDGetCommandBlockStatus`; `DVDCancel` / `DVDCancelAsync` answer a queued read with -3), so the read's block stays BUSY after the call
   as on the console (`hle/opuc/dvd_opuc.cpp`). aurora joins vertically adjacent texture copies of one frame (stitched EFB copies) and keeps undrawn edge pixels out of copies at
